@@ -1,0 +1,36 @@
+.editorPage {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background: #fff;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    padding: 0 16px;
+    border-bottom: 1px solid #e5e5e5;
+    flex-shrink: 0;
+}
+
+.saveStatus {
+    min-width: 140px;
+    text-align: right;
+    font-size: 12px;
+}
+
+.canvasWrapper {
+    flex: 1;
+    min-height: 0;
+}
+
+.notFoundWrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    gap: 16px;
+}

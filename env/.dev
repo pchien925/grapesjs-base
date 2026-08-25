@@ -1,0 +1,10 @@
+REACT_APP_API = https://auto-ui-api.moviehub.io.vn/
+
+REACT_APP_ENABLE_EXPOSURE = true
+REACT_APP_USERNAME = abc_client
+REACT_APP_PASSWORD = abc123
+
+GENERATE_SOURCEMAP = false
+IMAGE_INLINE_SIZE_LIMIT = 0
+REACT_APP_ENV=dev
+CI = false
