@@ -338,6 +338,43 @@ const apiConfig = {
             method: 'POST',
             headers: baseHeader,
         },
+        createDraft: {
+            baseURL: `${apiUrl}v1/page/create-draft`,
+            method: 'POST',
+            headers: baseHeader,
+        },
+        publicVersion: {
+            baseURL: `${apiUrl}v1/page/public-version`,
+            method: 'POST',
+            headers: baseHeader,
+        },
+    },
+    section: {
+        getList: {
+            baseURL: `${apiUrl}v1/section/list`,
+            method: 'GET',
+            headers: baseHeader,
+        },
+        getById: {
+            baseURL: `${apiUrl}v1/section/get/:id`,
+            method: 'GET',
+            headers: baseHeader,
+        },
+        create: {
+            baseURL: `${apiUrl}v1/section/create`,
+            method: 'POST',
+            headers: baseHeader,
+        },
+        update: {
+            baseURL: `${apiUrl}v1/section/update`,
+            method: 'PUT',
+            headers: baseHeader,
+        },
+        delete: {
+            baseURL: `${apiUrl}v1/section/delete/:id`,
+            method: 'DELETE',
+            headers: baseHeader,
+        },
     },
 };
 

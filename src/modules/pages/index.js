@@ -1,18 +1,23 @@
-import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
+import { CloudUploadOutlined, DeleteOutlined, EditOutlined, RollbackOutlined } from '@ant-design/icons';
 import { BaseTable, BaseTooltip, ListPage, PageWrapper } from '@itz/react-cms-element';
 import { DEFAULT_TABLE_ITEM_SIZE } from '@constants';
 import apiConfig from '@constants/apiConfig';
 import { FieldTypes } from '@constants/formConfig';
+import useFetch from '@hooks/useFetch';
 import useListBase from '@hooks/useListBase';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
-import { Button, Empty, Tag } from 'antd';
+import { showErrorMessage, showSuccessMessage } from '@services/notifyService';
+import { Button, Empty, Modal, Tag } from 'antd';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const PageListPage = ({ pageOptions }) => {
     const translate = useTranslate();
     const navigate = useNavigate();
+
+    const { execute: executeCreateDraft } = useFetch(apiConfig.page.createDraft, { immediate: false });
+    const { execute: executePublicVersion } = useFetch(apiConfig.page.publicVersion, { immediate: false });
 
     const { data, mixinFuncs, queryFilter, loading, pagination } = useListBase({
         apiConfig: apiConfig.page,
@@ -22,6 +27,45 @@ const PageListPage = ({ pageOptions }) => {
         },
         override: (funcs) => {
             funcs.getItemDetailLink = (dataRow) => `/pages/${dataRow.id}/editor`;
+
+            funcs.handleCreateDraft = (id) => {
+                executeCreateDraft({
+                    data: { id },
+                    onCompleted: () => {
+                        showSuccessMessage(translate.formatMessage(commonMessage.createDraftSuccess));
+                        mixinFuncs.getList();
+                    },
+                    onError: (err) => {
+                        showErrorMessage(err?.message || translate.formatMessage(commonMessage.createDraftFailed));
+                    },
+                });
+            };
+
+            funcs.showPublicVersionConfirm = (id) => {
+                Modal.confirm({
+                    title: translate.formatMessage(commonMessage.publishVersionConfirmTitle),
+                    content: translate.formatMessage(commonMessage.publishVersionConfirmContent),
+                    okText: translate.formatMessage(commonMessage.publish),
+                    cancelText: translate.formatMessage(commonMessage.cancel),
+                    centered: true,
+                    onOk: () =>
+                        new Promise((resolve, reject) => {
+                            executePublicVersion({
+                                data: { id },
+                                onCompleted: () => {
+                                    showSuccessMessage(translate.formatMessage(commonMessage.publishSuccess));
+                                    mixinFuncs.getList();
+                                    resolve();
+                                },
+                                onError: (err) => {
+                                    showErrorMessage(err?.message || translate.formatMessage(commonMessage.publishFailed));
+                                    reject(err);
+                                },
+                            });
+                        }),
+                });
+            };
+
             funcs.additionalActionColumnButtons = () => ({
                 edit: (record) => (
                     <BaseTooltip type="edit" objectName={translate.formatMessage(pageOptions.objectName)}>
@@ -34,6 +78,36 @@ const PageListPage = ({ pageOptions }) => {
                             style={{ padding: 0 }}
                         >
                             <EditOutlined />
+                        </Button>
+                    </BaseTooltip>
+                ),
+                createDraft: (record) => (
+                    <BaseTooltip title={translate.formatMessage(commonMessage.createDraft)}>
+                        <Button
+                            disabled={!!record.isDraft}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                mixinFuncs.handleCreateDraft(record.id);
+                            }}
+                            type="link"
+                            style={{ padding: 0 }}
+                        >
+                            <RollbackOutlined />
+                        </Button>
+                    </BaseTooltip>
+                ),
+                publicVersion: (record) => (
+                    <BaseTooltip title={translate.formatMessage(commonMessage.publish)}>
+                        <Button
+                            disabled={!record.isDraft}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                mixinFuncs.showPublicVersionConfirm(record.id);
+                            }}
+                            type="link"
+                            style={{ padding: 0 }}
+                        >
+                            <CloudUploadOutlined />
                         </Button>
                     </BaseTooltip>
                 ),
@@ -60,14 +134,14 @@ const PageListPage = ({ pageOptions }) => {
         { title: translate.formatMessage(commonMessage.slug), dataIndex: 'slug', width: 260 },
         {
             title: translate.formatMessage(commonMessage.status),
-            dataIndex: 'publishedAt',
+            dataIndex: 'isDraft',
             width: 160,
             align: 'center',
-            render: (publishedAt) =>
-                publishedAt ? (
-                    <Tag color="green">{translate.formatMessage(commonMessage.published)}</Tag>
-                ) : (
+            render: (isDraft) =>
+                isDraft ? (
                     <Tag>{translate.formatMessage(commonMessage.draft)}</Tag>
+                ) : (
+                    <Tag>{translate.formatMessage(commonMessage.published)}</Tag>
                 ),
         },
         {
@@ -76,7 +150,7 @@ const PageListPage = ({ pageOptions }) => {
             width: 180,
             render: (value) => (value ? new Date(value).toLocaleString('vi-VN') : ''),
         },
-        mixinFuncs.renderActionColumn({ edit: true, delete: true }, { width: 120 }),
+        mixinFuncs.renderActionColumn({ edit: true, createDraft: true, publicVersion: true, delete: true }, { width: 160 }),
     ];
 
     const searchFields = [
