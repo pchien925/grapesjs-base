@@ -44,6 +44,43 @@ const buildIconChildren = (iconId) => {
     return icon.paths.map((d) => ({ tagName: 'path', attributes: { d } }));
 };
 
+// Whitelist-based sanitizer: pasted SVG markup is untrusted user input that ends up
+// stored in projectData and re-rendered on the published page (outside the editor's
+// iframe sandbox), so tags/attributes not on these lists (script, foreignObject, event
+// handlers like onload, style, href/xlink:href) are stripped rather than passed through.
+const SAFE_SVG_TAGS = new Set([
+    'svg', 'g', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse',
+    'defs', 'clippath', 'lineargradient', 'radialgradient', 'stop', 'text', 'tspan', 'mask', 'symbol',
+]);
+
+const SAFE_SVG_ATTRS = new Set([
+    'id', 'viewbox', 'width', 'height', 'xmlns',
+    'fill', 'fill-rule', 'fill-opacity',
+    'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'stroke-opacity',
+    'opacity', 'transform',
+    'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'points',
+    'gradienttransform', 'gradientunits', 'offset', 'stop-color', 'stop-opacity', 'clip-rule',
+]);
+
+const sanitizeSvgAttributes = (el) => {
+    Array.from(el.attributes).forEach((attr) => {
+        if (!SAFE_SVG_ATTRS.has(attr.name.toLowerCase())) {
+            el.removeAttribute(attr.name);
+        }
+    });
+};
+
+const sanitizeSvgTree = (node) => {
+    Array.from(node.children).forEach((child) => {
+        if (!SAFE_SVG_TAGS.has(child.tagName.toLowerCase())) {
+            child.remove();
+            return;
+        }
+        sanitizeSvgAttributes(child);
+        sanitizeSvgTree(child);
+    });
+};
+
 const applyCustomSvg = (component, svgMarkup) => {
     const trimmed = (svgMarkup || '').trim();
     if (!trimmed) return false;
@@ -51,6 +88,9 @@ const applyCustomSvg = (component, svgMarkup) => {
     const doc = new DOMParser().parseFromString(trimmed, 'image/svg+xml');
     const svgEl = doc.querySelector('svg');
     if (!svgEl || doc.querySelector('parsererror')) return false;
+
+    sanitizeSvgAttributes(svgEl);
+    sanitizeSvgTree(svgEl);
 
     const attributes = { 'data-gjs-type': ICON_COMPONENT_TYPE, 'data-icon': 'custom' };
     Array.from(svgEl.attributes).forEach((attr) => {

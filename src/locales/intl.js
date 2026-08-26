@@ -198,4 +198,5 @@ export const commonMessage = defineMessages({
     publishFailed: 'Xuất bản thất bại',
     loadPageFailed: 'Không tìm thấy trang',
     createPageSuccess: 'Tạo trang thành công',
+    refreshCanvas: 'Làm mới canvas',
 });

@@ -16,7 +16,7 @@ import gjsCustomCode from 'grapesjs-custom-code';
 import gjsTooltip from 'grapesjs-tooltip';
 import gjsParserPostcss from 'grapesjs-parser-postcss';
 import React, { useRef } from 'react';
-import { FORM_CATEGORY, WIDGET_CATEGORY, pageBuilderBlocks } from './blocks';
+import { FORM_CATEGORY, WIDGET_CATEGORY, pageBuilderBaseStyles, pageBuilderBlocks } from './blocks';
 import { registerIconComponent } from './icons';
 
 const buildFileUrl = (filePath) => {
@@ -24,7 +24,7 @@ const buildFileUrl = (filePath) => {
     return `${AppConstants.contentRootUrl}${filePath}`;
 };
 
-const GrapesEditor = ({ projectData, onEditor, onUpdate, onSave, style }) => {
+const GrapesEditor = ({ projectData, initialHtml, onEditor, onUpdate, onSave, style }) => {
     const editorRef = useRef(null);
     const { execute: executeUpload } = useFetch(apiConfig.file.upload, { immediate: false });
 
@@ -126,6 +126,10 @@ const GrapesEditor = ({ projectData, onEditor, onUpdate, onSave, style }) => {
             }}
             onEditor={(editor) => {
                 editorRef.current = editor;
+                editor.Css.addRules(pageBuilderBaseStyles);
+                if (initialHtml && !projectData) {
+                    editor.setComponents(initialHtml);
+                }
                 editor.Keymaps.add('pb:save', 'ctrl+s, command+s', () => onSave?.(), {
                     prevent: true,
                     force: true,

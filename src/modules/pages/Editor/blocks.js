@@ -5,6 +5,18 @@ export const CONTENT_CATEGORY = 'Nội dung';
 export const FORM_CATEGORY = 'Biểu mẫu';
 export const WIDGET_CATEGORY = 'Thành phần nâng cao';
 
+// Row blocks (row-2/row-3/row-4) are flex containers with a fixed gap and no wrap, so on
+// the mobile device (deviceManager mobile widthMedia is 480px) columns get squeezed side
+// by side instead of stacking. Added via editor.Css.addRules so it's baked into the
+// project's CSS and applies on the published page too, not just inside the canvas.
+export const pageBuilderBaseStyles = `
+@media (max-width: 480px) {
+    .pb-row {
+        flex-direction: column;
+    }
+}
+`;
+
 export const pageBuilderBlocks = [
     {
         id: 'section',
