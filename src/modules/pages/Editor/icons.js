@@ -79,7 +79,7 @@ const sanitizeSvgTree = (node) => {
         sanitizeSvgAttributes(child);
         sanitizeSvgTree(child);
     });
-};
+}; 
 
 const applyCustomSvg = (component, svgMarkup) => {
     const trimmed = (svgMarkup || '').trim();
