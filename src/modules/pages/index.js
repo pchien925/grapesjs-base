@@ -134,14 +134,14 @@ const PageListPage = ({ pageOptions }) => {
         { title: translate.formatMessage(commonMessage.slug), dataIndex: 'slug', width: 260 },
         {
             title: translate.formatMessage(commonMessage.status),
-            dataIndex: 'publishedAt',
+            dataIndex: 'isDraft',
             width: 160,
             align: 'center',
-            render: (publishedAt) =>
-                publishedAt ? (
-                    <Tag color="green">{translate.formatMessage(commonMessage.published)}</Tag>
-                ) : (
+            render: (isDraft) =>
+                isDraft ? (
                     <Tag>{translate.formatMessage(commonMessage.draft)}</Tag>
+                ) : (
+                    <Tag>{translate.formatMessage(commonMessage.published)}</Tag>
                 ),
         },
         {
