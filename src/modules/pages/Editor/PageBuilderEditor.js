@@ -1,14 +1,15 @@
-import { ArrowLeftOutlined, CloudUploadOutlined, SaveOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CloudUploadOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
 import apiConfig from '@constants/apiConfig';
 import useFetch from '@hooks/useFetch';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
 import { showErrorMessage, showSuccessMessage } from '@services/notifyService';
-import { Button, Empty, Modal, Space, Tag, Typography } from 'antd';
+import { Button, Empty, Modal, Space, Spin, Tag, Typography } from 'antd';
 import debounce from 'lodash/debounce';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import GrapesEditor from './GrapesEditor';
+import TemplatePicker from './TemplatePicker';
 import styles from './PageBuilderEditor.module.scss';
 
 const { Text } = Typography;
@@ -27,6 +28,8 @@ const PageBuilderEditor = ({ pageOptions }) => {
     const [publishedAt, setPublishedAt] = useState(null);
     const [saveStatus, setSaveStatus] = useState('idle');
     const [lastSavedAt, setLastSavedAt] = useState(null);
+    const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+    const [initialHtml, setInitialHtml] = useState(null);
 
     const editorRef = useRef(null);
     const versionRef = useRef(null);
@@ -44,6 +47,7 @@ const PageBuilderEditor = ({ pageOptions }) => {
                 setPublishedAt(res.data.publishedAt);
                 versionRef.current = res.data.version;
                 setProjectData(res.data.projectData ? JSON.parse(res.data.projectData) : undefined);
+                setShowTemplatePicker(!res.data.projectData);
                 setLoading(false);
             },
             onError: () => {
@@ -102,6 +106,19 @@ const PageBuilderEditor = ({ pageOptions }) => {
         return () => window.removeEventListener('beforeunload', handleBeforeUnload);
     }, []);
 
+    const handleSelectTemplate = (template) => {
+        if (template) {
+            setInitialHtml(template.html);
+        }
+        setShowTemplatePicker(false);
+    };
+
+    const handleRefreshCanvas = () => {
+        const editor = editorRef.current;
+        if (!editor) return;
+        editor.loadProjectData(editor.getProjectData());
+    };
+
     const handleManualSave = () => {
         debouncedSave.cancel();
         doSave();
@@ -139,6 +156,14 @@ const PageBuilderEditor = ({ pageOptions }) => {
         });
     };
 
+    if (loading) {
+        return (
+            <div className={styles.loadingWrapper}>
+                <Spin size="large" />
+            </div>
+        );
+    }
+
     if (notFound) {
         return (
             <div className={styles.notFoundWrapper}>
@@ -147,6 +172,16 @@ const PageBuilderEditor = ({ pageOptions }) => {
                     {translate.formatMessage(commonMessage.backToList)}
                 </Button>
             </div>
+        );
+    }
+
+    if (showTemplatePicker) {
+        return (
+            <TemplatePicker
+                pageName={pageName}
+                onSelect={handleSelectTemplate}
+                onBack={() => navigate(pageOptions.listPageUrl)}
+            />
         );
     }
 
@@ -182,6 +217,12 @@ const PageBuilderEditor = ({ pageOptions }) => {
                     <Text type="secondary" className={styles.saveStatus}>
                         {saveStatusText}
                     </Text>
+                    <Button
+                        type="text"
+                        icon={<ReloadOutlined />}
+                        title={translate.formatMessage(commonMessage.refreshCanvas)}
+                        onClick={handleRefreshCanvas}
+                    />
                     <Button icon={<SaveOutlined />} loading={saveStatus === 'saving'} onClick={handleManualSave}>
                         {translate.formatMessage(commonMessage.save)}
                     </Button>
@@ -191,17 +232,16 @@ const PageBuilderEditor = ({ pageOptions }) => {
                 </Space>
             </div>
             <div className={styles.canvasWrapper}>
-                {!loading && (
-                    <GrapesEditor
-                        projectData={projectData}
-                        style={{ height: '100%' }}
-                        onEditor={(editor) => {
-                            editorRef.current = editor;
-                        }}
-                        onUpdate={handleEditorUpdate}
-                        onSave={handleManualSave}
-                    />
-                )}
+                <GrapesEditor
+                    projectData={projectData}
+                    initialHtml={initialHtml}
+                    style={{ height: '100%' }}
+                    onEditor={(editor) => {
+                        editorRef.current = editor;
+                    }}
+                    onUpdate={handleEditorUpdate}
+                    onSave={handleManualSave}
+                />
             </div>
         </div>
     );

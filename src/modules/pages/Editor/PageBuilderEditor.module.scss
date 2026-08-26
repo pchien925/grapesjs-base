@@ -26,7 +26,8 @@
     min-height: 0;
 }
 
-.notFoundWrapper {
+.notFoundWrapper,
+.loadingWrapper {
     display: flex;
     flex-direction: column;
     align-items: center;
