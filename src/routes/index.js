@@ -3,6 +3,7 @@ import groupPermissionRoutes from '@modules/groupPermission/routes';
 import LoginPage from '@modules/login/index';
 import pagesRoutes from '@modules/pages/routes';
 import ProfilePage from '@modules/profile/index';
+import sectionsRoutes from '@modules/sections/routes';
 import settingsRoutes from '@modules/settings/routes';
 import adminsRoutes from '@modules/user/routes';
 /*
@@ -40,6 +41,7 @@ const routes = {
     ...groupPermissionRoutes,
     ...settingsRoutes,
     ...pagesRoutes,
+    ...sectionsRoutes,
     // keep this at last
     notFound: {
         component: PageNotFound,

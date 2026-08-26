@@ -18,6 +18,7 @@ import gjsParserPostcss from 'grapesjs-parser-postcss';
 import React, { useRef } from 'react';
 import { FORM_CATEGORY, WIDGET_CATEGORY, pageBuilderBaseStyles, pageBuilderBlocks } from './blocks';
 import { registerIconComponent } from './icons';
+import { registerSectionBlocks } from './sectionBlocks';
 
 const buildFileUrl = (filePath) => {
     if (!filePath) return '';
@@ -27,6 +28,7 @@ const buildFileUrl = (filePath) => {
 const GrapesEditor = ({ projectData, initialHtml, onEditor, onUpdate, onSave, style }) => {
     const editorRef = useRef(null);
     const { execute: executeUpload } = useFetch(apiConfig.file.upload, { immediate: false });
+    const { execute: executeGetSections } = useFetch(apiConfig.section.getList, { immediate: false });
 
     const uploadFile = (ev) => {
         const files = Array.from(ev.dataTransfer ? ev.dataTransfer.files : ev.target.files || []);
@@ -133,6 +135,14 @@ const GrapesEditor = ({ projectData, initialHtml, onEditor, onUpdate, onSave, st
                 editor.Keymaps.add('pb:save', 'ctrl+s, command+s', () => onSave?.(), {
                     prevent: true,
                     force: true,
+                });
+                // Doesn't block initial render — sections "pop in" to the block panel once the
+                // list resolves, same as everything else in Css/BlockManager here.
+                executeGetSections({
+                    params: { size: 1000 },
+                    onCompleted: (res) => {
+                        registerSectionBlocks(editor, res.data?.content || []);
+                    },
                 });
                 onEditor?.(editor);
             }}

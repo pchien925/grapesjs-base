@@ -30,6 +30,11 @@ export const navMenuConfig = [
                 key: 'pages',
                 path: routes.pageListPage.path,
             },
+            {
+                label: <FormattedMessage defaultMessage="Danh sách section" />,
+                key: 'sections',
+                path: routes.sectionListPage.path,
+            },
         ],
     },
     {
