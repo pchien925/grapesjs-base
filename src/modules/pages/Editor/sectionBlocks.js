@@ -1,4 +1,5 @@
 export const CUSTOM_SECTION_CATEGORY = 'Section tuỳ chỉnh';
+export const SECTION_BLOCK_ID_PREFIX = 'custom-section-';
 
 // A section's `projectData` (SectionDto) is a full GrapesJS project export — same shape
 // SectionBuilderEditor loads back into its own canvas. To use it as block `content` here we only
@@ -34,7 +35,7 @@ export const registerSectionBlocks = (editor, sections = []) => {
             editor.Css.addCollection(project.styles);
         }
 
-        editor.BlockManager.add(`custom-section-${section.id}`, {
+        editor.BlockManager.add(`${SECTION_BLOCK_ID_PREFIX}${section.id}`, {
             label: section.name,
             category: CUSTOM_SECTION_CATEGORY,
             content: {

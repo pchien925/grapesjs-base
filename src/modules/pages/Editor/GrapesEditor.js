@@ -18,7 +18,7 @@ import gjsParserPostcss from 'grapesjs-parser-postcss';
 import React, { useRef } from 'react';
 import { FORM_CATEGORY, WIDGET_CATEGORY, pageBuilderBaseStyles, pageBuilderBlocks } from './blocks';
 import { registerIconComponent } from './icons';
-import { registerSectionBlocks } from './sectionBlocks';
+import { registerSectionBlocks, SECTION_BLOCK_ID_PREFIX } from './sectionBlocks';
 
 const buildFileUrl = (filePath) => {
     if (!filePath) return '';
@@ -135,6 +135,15 @@ const GrapesEditor = ({ projectData, initialHtml, onEditor, onUpdate, onSave, st
                 editor.Keymaps.add('pb:save', 'ctrl+s, command+s', () => onSave?.(), {
                     prevent: true,
                     force: true,
+                });
+                // A freshly dropped section's CSS (from its own Style Manager rules) doesn't show
+                // up until the canvas stylesheet is rebuilt — saving and reopening the page fixes
+                // it (loadProjectData does a full rebuild), so do that same rebuild right away
+                // whenever a section block is what was just dropped.
+                editor.on('block:drag:stop', (component, block) => {
+                    if (component && block?.id?.startsWith(SECTION_BLOCK_ID_PREFIX)) {
+                        editor.loadProjectData(editor.getProjectData());
+                    }
                 });
                 // Doesn't block initial render — sections "pop in" to the block panel once the
                 // list resolves, same as everything else in Css/BlockManager here.
