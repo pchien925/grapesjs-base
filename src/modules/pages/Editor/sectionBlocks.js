@@ -26,7 +26,12 @@ export const registerSectionBlocks = (editor, sections = []) => {
         if (!project) return; // never designed yet (e.g. just created, editor never opened) — skip
 
         if (project.styles.length) {
-            editor.Css.getAll().add(project.styles);
+            // addCollection (documented public API for bulk-loading CssRuleJSON[], same shape as
+            // `projectData.styles`) properly wires into the canvas's live render — unlike
+            // `editor.Css.getAll().add(...)`, which only touches the underlying rules collection
+            // without refreshing the canvas stylesheet, so a freshly dropped section showed no
+            // CSS until the page was saved and reloaded (loadProjectData renders correctly).
+            editor.Css.addCollection(project.styles);
         }
 
         editor.BlockManager.add(`custom-section-${section.id}`, {
