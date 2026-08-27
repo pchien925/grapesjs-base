@@ -25,6 +25,7 @@ import {
     FORM_CATEGORY,
     WIDGET_CATEGORY,
     pageBuilderBaseStyles,
+    pageBuilderBaseStylesUrl,
     pageBuilderBlocks,
 } from './blocks';
 
@@ -89,6 +90,9 @@ const GrapesEditor = ({
                 height: '100%',
                 storageManager: false,
                 projectData: projectData || undefined,
+                canvas: {
+                    styles: [pageBuilderBaseStylesUrl],
+                },
                 blockManager: {
                     blocks: pageBuilderBlocks,
                 },
