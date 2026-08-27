@@ -72,9 +72,9 @@ const GrapesEditor = ({ projectData, initialHtml, onEditor, onUpdate, onSave, st
                         { id: 'mobile', name: 'Mobile portrait', width: '320px', widthMedia: '480px' },
                     ],
                 },
-                styleManager: {
-                    sectors: pageBuilderStyleSectors,
-                },
+                // styleManager: {
+                //     sectors: pageBuilderStyleSectors,
+                // },
                 plugins: [
                     registerIconComponent,
                     gjsPresetWebpage,
