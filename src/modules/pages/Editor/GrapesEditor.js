@@ -19,6 +19,7 @@ import React, { useRef } from 'react';
 import { FORM_CATEGORY, WIDGET_CATEGORY, pageBuilderBaseStyles, pageBuilderBlocks } from './blocks';
 import { registerIconComponent } from './icons';
 import { registerSectionBlocks, SECTION_BLOCK_ID_PREFIX } from './sectionBlocks';
+import { pageBuilderStyleSectors } from './styleManager';
 
 const buildFileUrl = (filePath) => {
     if (!filePath) return '';
@@ -70,6 +71,9 @@ const GrapesEditor = ({ projectData, initialHtml, onEditor, onUpdate, onSave, st
                         { id: 'tablet', name: 'Tablet', width: '770px', widthMedia: '992px' },
                         { id: 'mobile', name: 'Mobile portrait', width: '320px', widthMedia: '480px' },
                     ],
+                },
+                styleManager: {
+                    sectors: pageBuilderStyleSectors,
                 },
                 plugins: [
                     registerIconComponent,
