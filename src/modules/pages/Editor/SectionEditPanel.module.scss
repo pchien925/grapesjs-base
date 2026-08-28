@@ -45,6 +45,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
 }
 
 .rowGapTop {
@@ -62,6 +63,32 @@
 .fontWeightSelect {
     flex: 1;
     min-width: 0;
+}
+
+.numberInput {
+    flex: 1;
+    min-width: 0;
+}
+
+.numberField {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 0 1 calc(50% - 4px);
+    min-width: 0;
+}
+
+.numberFieldLabel {
+    font-size: 11px;
+    color: #999;
+}
+
+// `.numberField` is a column flex container, so its default
+// `align-items: stretch` blockifies a ColorPicker trigger and stretches it to
+// the full column width (a long swatch bar) instead of its natural small
+// square size. Pin it back to its own content width.
+.colorPickerTrigger {
+    align-self: flex-start;
 }
 
 .imagePreview {
