@@ -1,0 +1,72 @@
+.trigger {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    overflow: hidden;
+    color: #8c98a4;
+    text-align: center;
+    background-color: rgba(0, 0, 0, 0.02);
+    border: 1px dashed #d9d9d9;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.3s;
+
+    &:hover {
+        border-color: #1677ff;
+        color: #1677ff;
+    }
+}
+
+.preview {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.overlay {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 4px 6px;
+    font-size: 12px;
+    color: #fff;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.removeIcon {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    font-size: 16px;
+    color: #ff4d4f;
+    background: #fff;
+    border-radius: 50%;
+}
+
+.libraryScroll {
+    height: 500px;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.libraryItem {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1 / 1;
+    padding: 4px;
+    overflow: hidden;
+    background: #fafafa;
+    border: 1px solid #e3e8ed;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.libraryItemSelected {
+    border: 2px solid #1677ff;
+    box-shadow: 0 0 8px rgba(22, 119, 255, 0.5);
+}
