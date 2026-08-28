@@ -7,6 +7,7 @@ import {
     RedoOutlined,
     ReloadOutlined,
     SaveOutlined,
+    SettingOutlined,
     TabletOutlined,
     UndoOutlined,
 } from '@ant-design/icons';
@@ -21,6 +22,7 @@ import debounce from 'lodash/debounce';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import PageCanvasEditor from './PageCanvasEditor';
+import PageSettingsPanel from './PageSettingsPanel';
 import SectionEditPanel from './SectionEditPanel';
 import SectionOutline from './SectionOutline';
 import TemplatePicker from './TemplatePicker';
@@ -49,6 +51,7 @@ const PageBuilderEditor = ({ pageOptions }) => {
     const [selectedSection, setSelectedSection] = useState(null);
     const [device, setDevice] = useState('desktop');
     const [isPreview, setIsPreview] = useState(false);
+    const [showPageSettings, setShowPageSettings] = useState(false);
 
     const editorRef = useRef(null);
     const versionRef = useRef(null);
@@ -88,7 +91,13 @@ const PageBuilderEditor = ({ pageOptions }) => {
             return node && node.parent() === wrapper ? node : null;
         };
 
-        const handleSelect = (component) => setSelectedSection(component ? resolveSection(component) : null);
+        const handleSelect = (component) => {
+            const section = component ? resolveSection(component) : null;
+            setSelectedSection(section);
+            if (section) {
+                setShowPageSettings(false);
+            }
+        };
         const handleDeselect = () => setSelectedSection(null);
 
         editor.on('component:selected', handleSelect);
@@ -225,6 +234,16 @@ const PageBuilderEditor = ({ pageOptions }) => {
         setIsPreview((prev) => !prev);
     };
 
+    const handleTogglePageSettings = () => {
+        setShowPageSettings((prev) => {
+            const next = !prev;
+            if (next) {
+                editor?.getSelectedAll().forEach((component) => editor.selectRemove(component));
+            }
+            return next;
+        });
+    };
+
     const handlePublish = () => {
         Modal.confirm({
             title: translate.formatMessage(commonMessage.publishConfirmTitle),
@@ -346,6 +365,13 @@ const PageBuilderEditor = ({ pageOptions }) => {
                             <BaseTooltip title={translate.formatMessage(commonMessage.refreshCanvas)}>
                                 <Button type="text" icon={<ReloadOutlined />} onClick={handleRefreshCanvas} />
                             </BaseTooltip>
+                            <BaseTooltip title={translate.formatMessage(commonMessage.pageSettings)}>
+                                <Button
+                                    type={showPageSettings ? 'primary' : 'text'}
+                                    icon={<SettingOutlined />}
+                                    onClick={handleTogglePageSettings}
+                                />
+                            </BaseTooltip>
                         </>
                     )}
                     <Button icon={<EyeOutlined />} onClick={handleTogglePreview}>
@@ -383,7 +409,11 @@ const PageBuilderEditor = ({ pageOptions }) => {
                     />
                 </div>
                 <div className={`${styles.editPanelWrap} ${isPreview ? styles.panelCollapsed : ''}`}>
-                    <SectionEditPanel key="edit-panel" editor={editor} section={selectedSection} />
+                    {editor && showPageSettings ? (
+                        <PageSettingsPanel key="page-settings" editor={editor} />
+                    ) : (
+                        <SectionEditPanel key="edit-panel" editor={editor} section={selectedSection} />
+                    )}
                 </div>
             </div>
         </div>
