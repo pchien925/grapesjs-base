@@ -104,11 +104,50 @@ const readComputedColor = (component, cssProp) => {
     return el ? getComputedStyleFor(el)[cssProp] : '';
 };
 
-const BackgroundField = ({ section }) => {
+// GrapesJS 0.22's default config has `avoidInlineStyle: true`, so `addStyle()`
+// never writes a literal `style="..."` attribute - it writes a `#<id> {...}`
+// rule into the CSS composer instead (see Component.setStyle/CssComposer.setIdRule).
+// That rule only has any visual effect once the component's rendered element
+// actually carries `id="<id>"`, and GrapesJS only (re)renders that attribute in
+// reaction to a `change:attributes` event - which addStyle never fires. A
+// section imported straight from HTML (no author-assigned id) therefore keeps
+// its very first `addStyle()` call completely invisible: the rule gets created
+// correctly, but nothing on the canvas ever matches it. Explicitly setting the
+// id attribute forces GrapesJS to re-render it immediately.
+const ensureStyleTarget = (component) => {
+    if (!component.getAttributes().id) {
+        component.addAttributes({ id: component.getId() });
+    }
+};
+
+// Sections registered before `buildSectionContent` stopped auto-wrapping
+// single-root content got saved with an extra, class-less, attribute-less
+// <div> around the actual imported element (eg. <section class="navbar">,
+// which sets its own opaque background). Pages that already placed one of
+// those legacy-wrapped sections would have "NỀN SECTION" edit that invisible
+// wrapper - painted *behind* the real background, so nothing visibly changed.
+// Drilling down to the real element (skipping only empty pass-through divs)
+// makes the field affect what's actually on screen for those pages too,
+// without needing to delete and re-drag the section block.
+const resolveBackgroundTarget = (section) => {
+    let target = section;
+    while (target.get('tagName') === 'div' && target.getClasses().length === 0) {
+        const attrs = Object.keys(target.getAttributes()).filter((key) => key !== 'id');
+        const children = target.components();
+        if (attrs.length > 0 || children.length !== 1 || !children.at(0).get('tagName')) {
+            break;
+        }
+        target = children.at(0);
+    }
+    return target;
+};
+
+const BackgroundField = ({ section: rawSection }) => {
     const translate = useTranslate();
+    const section = useMemo(() => resolveBackgroundTarget(rawSection), [rawSection]);
     const style = section.getStyle();
     const [color, setColor] = useState(() => {
-        const own = style.backgroundColor || style.background;
+        const own = style['background-color'] || style.background;
         if (own) {
             return own;
         }
@@ -116,24 +155,48 @@ const BackgroundField = ({ section }) => {
         return el ? getComputedStyleFor(el).backgroundColor : '';
     });
     const [image, setImage] = useState(() => {
-        const match = (style.backgroundImage || '').match(/url\((['"]?)(.*?)\1\)/);
-        return match ? match[2] : '';
+        const extractUrl = (value) => {
+            const match = (value || '').match(/url\((['"]?)(.*?)\1\)/);
+            return match ? match[2] : '';
+        };
+        const own = extractUrl(style['background-image']);
+        if (own) {
+            return own;
+        }
+        // Sections imported from HTML often set their background-image via a CSS
+        // class rule (eg. `.hero { background-image: url(...) }`) rather than an
+        // inline style, so `style['background-image']` above is empty even though
+        // the section visibly has one - without this fallback "Xóa ảnh" never shows
+        // up and the image stays stuck on top of any background-color the user picks.
+        const el = section.getEl();
+        return el ? extractUrl(getComputedStyleFor(el).backgroundImage) : '';
     });
     const [pickerOpen, setPickerOpen] = useState(false);
 
+    // GrapesJS writes style object keys into the CSS text as-is (no camelCase ->
+    // kebab-case conversion, unlike React's `style` prop) - `backgroundColor`
+    // produces the literal, invalid declaration `backgroundColor:#fff` in the
+    // stylesheet, which the browser silently drops. Every key here must be the
+    // real CSS property name.
     const applyColor = (hex) => {
         setColor(hex);
+        ensureStyleTarget(section);
         // Some built-in blocks (eg. CTA) hard-code the shorthand `background` prop;
-        // clear it so it can't fight with the longhand `backgroundColor` we write here.
-        section.addStyle({ background: '', backgroundColor: hex });
+        // clear it so it can't fight with the longhand `background-color` we write here.
+        section.addStyle({ background: '', 'background-color': hex });
     };
 
     const applyImage = (src) => {
         setImage(src);
+        ensureStyleTarget(section);
+        // `background-image: ''` would just delete the inline override rather than
+        // clear it - if the image actually comes from the section's own CSS class
+        // (see the `image` fallback above), that class rule would keep painting
+        // over the background color. Writing an explicit `none` always wins.
         section.addStyle({
-            backgroundImage: src ? `url(${src})` : '',
-            backgroundSize: src ? 'cover' : '',
-            backgroundPosition: src ? 'center' : '',
+            'background-image': src ? `url(${src})` : 'none',
+            'background-size': src ? 'cover' : '',
+            'background-position': src ? 'center' : '',
         });
     };
 
@@ -174,7 +237,7 @@ const TextField = ({ component, tagName }) => {
     const translate = useTranslate();
     const style = component.getStyle();
     const [align, setAlign] = useState(() => {
-        const own = style.textAlign;
+        const own = style['text-align'];
         if (own) {
             return own;
         }
@@ -185,11 +248,13 @@ const TextField = ({ component, tagName }) => {
 
     const applyAlign = (value) => {
         setAlign(value);
-        component.addStyle({ textAlign: value });
+        ensureStyleTarget(component);
+        component.addStyle({ 'text-align': value });
     };
 
     const applyColor = (hex) => {
         setColor(hex);
+        ensureStyleTarget(component);
         component.addStyle({ color: hex });
     };
 
@@ -225,22 +290,32 @@ const TextField = ({ component, tagName }) => {
 
 const LinkField = ({ component }) => {
     const translate = useTranslate();
+    // An <a> wrapping an element (eg. a linked/clickable <img>) has no text of
+    // its own - `textContent` is always empty for it. Showing a text input in
+    // that case is misleading (nothing was ever "left blank" by the author),
+    // and worse: `component.components(...)` on blur *replaces* the anchor's
+    // children outright, so blurring that always-empty field silently wiped
+    // out the image inside. Only offer text editing when the link's content
+    // really is text.
+    const isMediaLink = hasElementChild(component);
 
     return (
         <div className={styles.field}>
             <Text strong className={styles.fieldLabel}>
                 {translate.formatMessage(commonMessage.buttonOrLink)}
             </Text>
-            <Input
-                defaultValue={component.getEl()?.textContent?.trim() || ''}
-                onBlur={(e) => component.components(escapeHtml(e.target.value))}
-                placeholder={translate.formatMessage(commonMessage.text)}
-            />
+            {!isMediaLink && (
+                <Input
+                    defaultValue={component.getEl()?.textContent?.trim() || ''}
+                    onBlur={(e) => component.components(escapeHtml(e.target.value))}
+                    placeholder={translate.formatMessage(commonMessage.text)}
+                />
+            )}
             <Input
                 defaultValue={component.getAttributes().href || ''}
                 onBlur={(e) => component.addAttributes({ href: e.target.value })}
                 placeholder="https://..."
-                className={styles.rowGapTop}
+                className={isMediaLink ? undefined : styles.rowGapTop}
             />
         </div>
     );
