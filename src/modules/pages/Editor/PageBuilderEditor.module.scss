@@ -35,7 +35,7 @@
 
 .outlineWrap,
 .editPanelWrap {
-    width: 265px;
+    width: 300px;
     flex-shrink: 0;
     overflow: hidden;
     transition: width 0.2s ease;
@@ -43,6 +43,15 @@
 
 .panelCollapsed {
     width: 0;
+}
+
+// GrapesJS's `core:preview` command injects its own floating "exit preview"
+// icon (`.gjs-off-prv`) into the editor root. This screen already has its own
+// Exit Preview button in the toolbar, so hide GrapesJS's copy. `:global` is
+// required because this class is added directly by GrapesJS, not via CSS
+// Modules.
+:global(.gjs-off-prv) {
+    display: none !important;
 }
 
 .notFoundWrapper,

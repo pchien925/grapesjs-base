@@ -1,7 +1,7 @@
 .panel {
     display: flex;
     flex-direction: column;
-    width: 265px;
+    width: 300px;
     flex-shrink: 0;
     height: 100%;
     border-left: 1px solid #e5e5e5;
@@ -49,6 +49,19 @@
 
 .rowGapTop {
     margin-top: 4px;
+}
+
+.fontSizeInput {
+    width: 130px;
+}
+
+.fontSizeUnitSelect {
+    width: 62px;
+}
+
+.fontWeightSelect {
+    flex: 1;
+    min-width: 0;
 }
 
 .imagePreview {

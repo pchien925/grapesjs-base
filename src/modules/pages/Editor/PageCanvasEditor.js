@@ -21,7 +21,6 @@ import useAssetUpload from '../../../hooks/useAssetUpload';
 
 export const PAGE_DEVICES = [
     { id: 'desktop', name: 'Desktop', width: '' },
-    { id: 'tablet', name: 'Tablet', width: '770px', widthMedia: '992px' },
     { id: 'mobile', name: 'Mobile portrait', width: '320px', widthMedia: '480px' },
 ];
 

@@ -7,7 +7,6 @@ import {
     RedoOutlined,
     ReloadOutlined,
     SaveOutlined,
-    TabletOutlined,
     UndoOutlined,
 } from '@ant-design/icons';
 import { BaseTooltip } from '@itz/react-cms-element';
@@ -224,6 +223,14 @@ const PageBuilderEditor = ({ pageOptions }) => {
     const handleTogglePreview = () => {
         if (!isPreview) {
             editor?.getSelectedAll().forEach((component) => editor.selectRemove(component));
+            // Stops GrapesJS's default select-component command, which is what
+            // draws the hover highlight + name badge over components. Using
+            // the full `core:preview` command instead would also inject its
+            // own floating "exit preview" icon and resize the canvas inline,
+            // both of which fight with this screen's own preview UI.
+            editor?.runCommand('core:preview');
+        } else {
+            editor?.stopCommand('core:preview');
         }
         setIsPreview((prev) => !prev);
     };
@@ -328,9 +335,6 @@ const PageBuilderEditor = ({ pageOptions }) => {
                     <Radio.Group value={device} onChange={(e) => handleSetDevice(e.target.value)}>
                         <Radio.Button value="desktop" title={translate.formatMessage(commonMessage.desktopDevice)}>
                             <DesktopOutlined />
-                        </Radio.Button>
-                        <Radio.Button value="tablet" title={translate.formatMessage(commonMessage.tabletDevice)}>
-                            <TabletOutlined />
                         </Radio.Button>
                         <Radio.Button value="mobile" title={translate.formatMessage(commonMessage.mobileDevice)}>
                             <MobileOutlined />
