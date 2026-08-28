@@ -153,7 +153,7 @@ export const pageBuilderBlocks = [
         id: 'section',
         label: 'Section',
         category: LAYOUT_CATEGORY,
-        content: `<section class="pb-section">
+        content: `<section class="pb-section" data-gjs-name="Section">
             <div class="pb-container"></div>
         </section>`,
     },
@@ -289,7 +289,7 @@ export const pageBuilderBlocks = [
         id: 'hero',
         label: 'Hero',
         category: MARKETING_CATEGORY,
-        content: `<section class="pb-section">
+        content: `<section class="pb-section" data-gjs-name="Hero">
             <div class="pb-container">
                 <div class="pb-media">
                     <div>
@@ -306,7 +306,7 @@ export const pageBuilderBlocks = [
         id: 'feature-3',
         label: '3 tính năng',
         category: MARKETING_CATEGORY,
-        content: `<section class="pb-section">
+        content: `<section class="pb-section" data-gjs-name="3 tính năng">
             <div class="pb-container">
                 <h2 style="${HEADING_STYLE}text-align:center;">Tính năng nổi bật</h2>
                 <div class="pb-grid pb-grid-3">
@@ -330,7 +330,7 @@ export const pageBuilderBlocks = [
         id: 'cta',
         label: 'CTA',
         category: MARKETING_CATEGORY,
-        content: `<section class="pb-section" style="background:#f5f8ff;">
+        content: `<section class="pb-section" data-gjs-name="CTA" style="background:#f5f8ff;">
             <div class="pb-container" style="text-align:center;">
                 <h2 style="${HEADING_STYLE}">Sẵn sàng bắt đầu?</h2>
                 <p style="${TEXT_STYLE}">Hãy bắt đầu ngay hôm nay.</p>

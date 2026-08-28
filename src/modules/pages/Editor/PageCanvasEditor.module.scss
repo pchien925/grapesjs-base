@@ -1,0 +1,16 @@
+// `panels: { defaults: [] }` (see PageCanvasEditor.js) empties GrapesJS's default
+// top/side panels, but their *containers* are still part of GrapesJS's own markup
+// and its stylesheet always reserves space for them via these two CSS variables
+// (`.gjs-cv-canvas` is sized as `calc(100% - var(--gjs-left-width))`, offset by
+// `var(--gjs-canvas-top)`) - without this override the canvas leaves a blank gap
+// (with the containers' own box-shadow/background) where those panels used to be.
+.canvas {
+    --gjs-left-width: 0px;
+    --gjs-canvas-top: 0px;
+
+    :global(.gjs-pn-views-container),
+    :global(.gjs-pn-commands),
+    :global(.gjs-pn-options) {
+        display: none;
+    }
+}
