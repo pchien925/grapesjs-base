@@ -7,7 +7,6 @@ import {
     RedoOutlined,
     ReloadOutlined,
     SaveOutlined,
-    TabletOutlined,
     UndoOutlined,
 } from '@ant-design/icons';
 import { BaseTooltip } from '@itz/react-cms-element';
@@ -325,9 +324,6 @@ const PageBuilderEditor = ({ pageOptions }) => {
                     <Radio.Group value={device} onChange={(e) => handleSetDevice(e.target.value)}>
                         <Radio.Button value="desktop" title={translate.formatMessage(commonMessage.desktopDevice)}>
                             <DesktopOutlined />
-                        </Radio.Button>
-                        <Radio.Button value="tablet" title={translate.formatMessage(commonMessage.tabletDevice)}>
-                            <TabletOutlined />
                         </Radio.Button>
                         <Radio.Button value="mobile" title={translate.formatMessage(commonMessage.mobileDevice)}>
                             <MobileOutlined />

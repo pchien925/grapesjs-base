@@ -77,12 +77,12 @@ const GrapesEditor = ({
                             name: 'Desktop',
                             width: '',
                         },
-                        {
-                            id: 'tablet',
-                            name: 'Tablet',
-                            width: '770px',
-                            widthMedia: '992px',
-                        },
+                        // {
+                        //     id: 'tablet',
+                        //     name: 'Tablet',
+                        //     width: '770px',
+                        //     widthMedia: '992px',
+                        // },
                         {
                             id: 'mobile',
                             name: 'Mobile portrait',

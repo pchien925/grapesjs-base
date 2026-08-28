@@ -235,7 +235,6 @@ export const commonMessage = defineMessages({
     preview: 'Xem trước',
     exitPreview: 'Thoát xem trước',
     desktopDevice: 'Desktop',
-    tabletDevice: 'Tablet',
     mobileDevice: 'Mobile',
     headingLarge: 'Tiêu đề lớn',
     heading: 'Tiêu đề',
