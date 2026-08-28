@@ -41,13 +41,32 @@ export const buildSectionContent = (section) => {
         return null;
     }
 
+    const { components, styles } = project;
+
+    // A section authored from a single root element (the normal case - one
+    // <section>/<header>/... per import) reuses that element directly instead
+    // of wrapping it in an extra <div>. Wrapping made SectionEditPanel's
+    // "nearest top-level element" resolve to this empty, class-less div rather
+    // than the actual imported element - so background/style edits landed on
+    // an invisible layer sitting *behind* the section's own background instead
+    // of on it. Only genuinely multi-root sections still need the wrapper, to
+    // fit everything into one block.
+    if (components.length === 1) {
+        return {
+            ...components[0],
+            name: section.name,
+            locked: !!section.isLock,
+            styles,
+        };
+    }
+
     return {
         type: 'default',
         tagName: 'div',
         name: section.name,
         locked: !!section.isLock,
-        components: project.components,
-        styles: project.styles,
+        components,
+        styles,
     };
 };
 
