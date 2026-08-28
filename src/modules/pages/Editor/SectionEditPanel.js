@@ -1,8 +1,17 @@
-import { AlignCenterOutlined, AlignLeftOutlined, AlignRightOutlined, PictureOutlined } from '@ant-design/icons';
+import {
+    AlignCenterOutlined,
+    AlignLeftOutlined,
+    AlignRightOutlined,
+    BoldOutlined,
+    ItalicOutlined,
+    PictureOutlined,
+    UnderlineOutlined,
+} from '@ant-design/icons';
 import MediaPickerModal from '@components/ImagePickerModal/MediaPickerModal';
+import { BaseTooltip } from '@itz/react-cms-element';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
-import { Button, ColorPicker, Empty, Input, Radio, Typography } from 'antd';
+import { Button, ColorPicker, Empty, Input, InputNumber, Radio, Select, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './SectionEditPanel.module.scss';
 
@@ -263,18 +272,81 @@ const BackgroundField = ({ section: rawSection }) => {
     );
 };
 
+// `font-weight` can be the keyword 'bold'/'normal' (inline styles authored by
+// hand) or a numeric string (what the Font Weight <Select> below writes, and
+// what the browser's computed style always resolves keywords to) - normalizing
+// to numeric here means both sources agree on what "bold" means.
+const normalizeFontWeight = (value) => {
+    if (!value) return '400';
+    if (value === 'bold') return '700';
+    if (value === 'normal') return '400';
+    return String(value);
+};
+
+const isBoldWeight = (value) => {
+    const num = parseInt(normalizeFontWeight(value), 10);
+    return !Number.isNaN(num) && num >= 600;
+};
+
+const FONT_WEIGHT_OPTIONS = [
+    { value: '300', label: 'Light' },
+    { value: '400', label: 'Regular' },
+    { value: '500', label: 'Medium' },
+    { value: '600', label: 'Semi Bold' },
+    { value: '700', label: 'Bold' },
+    { value: '800', label: 'Extra Bold' },
+];
+
+const FONT_SIZE_UNIT_OPTIONS = [
+    { value: 'px', label: 'px' },
+    { value: 'em', label: 'em' },
+    { value: 'rem', label: 'rem' },
+];
+
+// Step/range make sense in px (whole numbers, 8-200) but not in em/rem, where
+// authors work in fractional multiples of the base font size (eg. 1.5rem).
+const FONT_SIZE_LIMITS = {
+    px: { min: 8, max: 200, step: 1 },
+    em: { min: 0.1, max: 20, step: 0.1 },
+    rem: { min: 0.1, max: 20, step: 0.1 },
+};
+
+const parseFontSize = (value) => {
+    const match = /^([\d.]+)(px|em|rem)$/.exec(String(value || '').trim());
+    return match ? { value: parseFloat(match[1]), unit: match[2] } : { value: undefined, unit: 'px' };
+};
+
 const TextField = ({ component, tagName }) => {
     const translate = useTranslate();
     const style = component.getStyle();
+    const el = component.getEl();
+
     const [align, setAlign] = useState(() => {
         const own = style['text-align'];
         if (own) {
             return own;
         }
-        const el = component.getEl();
         return el ? getComputedStyleFor(el).textAlign : 'left';
     });
     const [color, setColor] = useState(() => readComputedColor(component, 'color'));
+    const [fontWeight, setFontWeight] = useState(() => {
+        const own = style['font-weight'];
+        return normalizeFontWeight(own || (el && getComputedStyleFor(el).fontWeight));
+    });
+    const [italic, setItalic] = useState(() => {
+        const own = style['font-style'];
+        return (own || (el && getComputedStyleFor(el).fontStyle)) === 'italic';
+    });
+    const [underline, setUnderline] = useState(() => {
+        const own = style['text-decoration'];
+        return (own || (el && getComputedStyleFor(el).textDecorationLine) || '').includes('underline');
+    });
+    const [fontSize, setFontSize] = useState(
+        () => parseFontSize(style['font-size'] || (el && getComputedStyleFor(el).fontSize)).value,
+    );
+    const [fontSizeUnit, setFontSizeUnit] = useState(
+        () => parseFontSize(style['font-size'] || (el && getComputedStyleFor(el).fontSize)).unit,
+    );
 
     const applyAlign = (value) => {
         setAlign(value);
@@ -286,6 +358,39 @@ const TextField = ({ component, tagName }) => {
         setColor(hex);
         ensureStyleTarget(component);
         component.addStyle({ color: hex });
+    };
+
+    const applyFontWeight = (value) => {
+        setFontWeight(value);
+        ensureStyleTarget(component);
+        component.addStyle({ 'font-weight': value });
+    };
+
+    const toggleBold = () => applyFontWeight(isBoldWeight(fontWeight) ? '400' : '700');
+
+    const toggleItalic = () => {
+        const next = !italic;
+        setItalic(next);
+        ensureStyleTarget(component);
+        component.addStyle({ 'font-style': next ? 'italic' : 'normal' });
+    };
+
+    const toggleUnderline = () => {
+        const next = !underline;
+        setUnderline(next);
+        ensureStyleTarget(component);
+        component.addStyle({ 'text-decoration': next ? 'underline' : 'none' });
+    };
+
+    const applyFontSize = (value, unit = fontSizeUnit) => {
+        setFontSize(value);
+        ensureStyleTarget(component);
+        component.addStyle({ 'font-size': value ? `${value}${unit}` : '' });
+    };
+
+    const applyFontSizeUnit = (unit) => {
+        setFontSizeUnit(unit);
+        applyFontSize(fontSize, unit);
     };
 
     const labelKey = TAG_LABEL_KEYS[tagName];
@@ -313,6 +418,62 @@ const TextField = ({ component, tagName }) => {
                         <AlignRightOutlined />
                     </Radio.Button>
                 </Radio.Group>
+            </div>
+            <div className={styles.row}>
+                <BaseTooltip title={translate.formatMessage(commonMessage.bold)}>
+                    <Button
+                        size="small"
+                        type={isBoldWeight(fontWeight) ? 'primary' : 'default'}
+                        icon={<BoldOutlined />}
+                        onClick={toggleBold}
+                    />
+                </BaseTooltip>
+                <BaseTooltip title={translate.formatMessage(commonMessage.italic)}>
+                    <Button
+                        size="small"
+                        type={italic ? 'primary' : 'default'}
+                        icon={<ItalicOutlined />}
+                        onClick={toggleItalic}
+                    />
+                </BaseTooltip>
+                <BaseTooltip title={translate.formatMessage(commonMessage.underline)}>
+                    <Button
+                        size="small"
+                        type={underline ? 'primary' : 'default'}
+                        icon={<UnderlineOutlined />}
+                        onClick={toggleUnderline}
+                    />
+                </BaseTooltip>
+            </div>
+            <div className={styles.row}>
+                <InputNumber
+                    size="small"
+                    min={FONT_SIZE_LIMITS[fontSizeUnit].min}
+                    max={FONT_SIZE_LIMITS[fontSizeUnit].max}
+                    step={FONT_SIZE_LIMITS[fontSizeUnit].step}
+                    value={fontSize}
+                    onChange={(value) => applyFontSize(value)}
+                    addonAfter={
+                        <Select
+                            size="small"
+                            value={fontSizeUnit}
+                            onChange={applyFontSizeUnit}
+                            options={FONT_SIZE_UNIT_OPTIONS}
+                            className={styles.fontSizeUnitSelect}
+                            popupMatchSelectWidth={false}
+                        />
+                    }
+                    className={styles.fontSizeInput}
+                    title={translate.formatMessage(commonMessage.fontSize)}
+                />
+                <Select
+                    size="small"
+                    value={fontWeight}
+                    onChange={applyFontWeight}
+                    options={FONT_WEIGHT_OPTIONS}
+                    className={styles.fontWeightSelect}
+                    title={translate.formatMessage(commonMessage.fontWeight)}
+                />
             </div>
         </div>
     );

@@ -51,6 +51,19 @@
     margin-top: 4px;
 }
 
+.fontSizeInput {
+    width: 130px;
+}
+
+.fontSizeUnitSelect {
+    width: 62px;
+}
+
+.fontWeightSelect {
+    flex: 1;
+    min-width: 0;
+}
+
 .imagePreview {
     width: 100%;
     max-height: 120px;
