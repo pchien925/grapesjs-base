@@ -1,14 +1,27 @@
-import { ArrowLeftOutlined, CloudUploadOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
+import {
+    ArrowLeftOutlined,
+    CloudUploadOutlined,
+    DesktopOutlined,
+    EyeOutlined,
+    MobileOutlined,
+    RedoOutlined,
+    ReloadOutlined,
+    SaveOutlined,
+    TabletOutlined,
+    UndoOutlined,
+} from '@ant-design/icons';
 import apiConfig from '@constants/apiConfig';
 import useFetch from '@hooks/useFetch';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
 import { showErrorMessage, showSuccessMessage } from '@services/notifyService';
-import { Button, Empty, Modal, Space, Spin, Tag, Typography } from 'antd';
+import { Button, Empty, Modal, Radio, Space, Spin, Tag, Typography } from 'antd';
 import debounce from 'lodash/debounce';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import GrapesEditor from './GrapesEditor';
+import PageCanvasEditor from './PageCanvasEditor';
+import SectionEditPanel from './SectionEditPanel';
+import SectionOutline from './SectionOutline';
 import TemplatePicker from './TemplatePicker';
 import styles from './PageBuilderEditor.module.scss';
 
@@ -30,6 +43,11 @@ const PageBuilderEditor = ({ pageOptions }) => {
     const [lastSavedAt, setLastSavedAt] = useState(null);
     const [showTemplatePicker, setShowTemplatePicker] = useState(false);
     const [initialHtml, setInitialHtml] = useState(null);
+    const [editor, setEditor] = useState(null);
+    const [sections, setSections] = useState([]);
+    const [selectedSection, setSelectedSection] = useState(null);
+    const [device, setDevice] = useState('desktop');
+    const [isPreview, setIsPreview] = useState(false);
 
     const editorRef = useRef(null);
     const versionRef = useRef(null);
@@ -38,6 +56,49 @@ const PageBuilderEditor = ({ pageOptions }) => {
     const { execute: executeGet } = useFetch(apiConfig.page.getById, { immediate: false });
     const { execute: executeAutosave } = useFetch(apiConfig.page.autosave, { immediate: false });
     const { execute: executePublish } = useFetch(apiConfig.page.publish, { immediate: false });
+    const { execute: executeGetSections } = useFetch(apiConfig.section.getList, { immediate: false });
+
+    useEffect(() => {
+        executeGetSections({
+            params: { size: 1000 },
+            onCompleted: (res) => setSections(res?.data?.content || []),
+            onError: () => showErrorMessage('Không thể tải danh sách section'),
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Selection made through SectionOutline (or a direct click in the canvas)
+    // always resolves up to the nearest top-level section, so SectionEditPanel
+    // shows that section's fields regardless of which of its descendants was
+    // actually clicked.
+    useEffect(() => {
+        if (!editor) {
+            setSelectedSection(null);
+            return undefined;
+        }
+
+        const resolveSection = (component) => {
+            const wrapper = editor.getWrapper();
+            let node = component;
+            while (node && node.parent() && node.parent() !== wrapper) {
+                node = node.parent();
+            }
+            return node && node.parent() === wrapper ? node : null;
+        };
+
+        const handleSelect = (component) => setSelectedSection(component ? resolveSection(component) : null);
+        const handleDeselect = () => setSelectedSection(null);
+
+        editor.on('component:selected', handleSelect);
+        editor.on('component:deselected', handleDeselect);
+        editor.on('project:load', handleDeselect);
+
+        return () => {
+            editor.off('component:selected', handleSelect);
+            editor.off('component:deselected', handleDeselect);
+            editor.off('project:load', handleDeselect);
+        };
+    }, [editor]);
 
     useEffect(() => {
         executeGet({
@@ -124,6 +185,21 @@ const PageBuilderEditor = ({ pageOptions }) => {
         doSave();
     };
 
+    const handleUndo = () => editor?.runCommand('core:undo');
+    const handleRedo = () => editor?.runCommand('core:redo');
+
+    const handleSetDevice = (id) => {
+        editor?.setDevice(id);
+        setDevice(id);
+    };
+
+    const handleTogglePreview = () => {
+        if (!isPreview) {
+            editor?.getSelectedAll().forEach((component) => editor.selectRemove(component));
+        }
+        setIsPreview((prev) => !prev);
+    };
+
     const handlePublish = () => {
         Modal.confirm({
             title: translate.formatMessage(commonMessage.publishConfirmTitle),
@@ -199,49 +275,102 @@ const PageBuilderEditor = ({ pageOptions }) => {
 
     return (
         <div className={styles.editorPage}>
-            <div className={styles.toolbar}>
-                <Space>
-                    <Button
-                        type="text"
-                        icon={<ArrowLeftOutlined />}
-                        onClick={() => navigate(pageOptions.listPageUrl)}
-                    />
-                    <Text strong>{pageName}</Text>
-                    {publishedAt ? (
-                        <Tag color="green">{translate.formatMessage(commonMessage.published)}</Tag>
-                    ) : (
-                        <Tag>{translate.formatMessage(commonMessage.draft)}</Tag>
-                    )}
-                </Space>
-                <Space>
-                    <Text type="secondary" className={styles.saveStatus}>
-                        {saveStatusText}
-                    </Text>
-                    <Button
-                        type="text"
-                        icon={<ReloadOutlined />}
-                        title={translate.formatMessage(commonMessage.refreshCanvas)}
-                        onClick={handleRefreshCanvas}
-                    />
-                    <Button icon={<SaveOutlined />} loading={saveStatus === 'saving'} onClick={handleManualSave}>
-                        {translate.formatMessage(commonMessage.save)}
-                    </Button>
-                    <Button type="primary" icon={<CloudUploadOutlined />} onClick={handlePublish}>
-                        {translate.formatMessage(commonMessage.publish)}
-                    </Button>
-                </Space>
-            </div>
+            {isPreview ? (
+                <div className={styles.toolbar}>
+                    <Space>
+                        <Text strong>{pageName}</Text>
+                    </Space>
+                    <Space>
+                        <Button icon={<EyeOutlined />} onClick={handleTogglePreview}>
+                            {translate.formatMessage(commonMessage.exitPreview)}
+                        </Button>
+                    </Space>
+                </div>
+            ) : (
+                <div className={styles.toolbar}>
+                    <Space>
+                        <Button
+                            type="text"
+                            icon={<ArrowLeftOutlined />}
+                            onClick={() => navigate(pageOptions.listPageUrl)}
+                        />
+                        <Text strong>{pageName}</Text>
+                        {publishedAt ? (
+                            <Tag color="green">{translate.formatMessage(commonMessage.published)}</Tag>
+                        ) : (
+                            <Tag>{translate.formatMessage(commonMessage.draft)}</Tag>
+                        )}
+                    </Space>
+                    <Space>
+                        <Button
+                            type="text"
+                            icon={<UndoOutlined />}
+                            title={translate.formatMessage(commonMessage.undo)}
+                            onClick={handleUndo}
+                        />
+                        <Button
+                            type="text"
+                            icon={<RedoOutlined />}
+                            title={translate.formatMessage(commonMessage.redo)}
+                            onClick={handleRedo}
+                        />
+                        <Radio.Group value={device} onChange={(e) => handleSetDevice(e.target.value)}>
+                            <Radio.Button value="desktop" title={translate.formatMessage(commonMessage.desktopDevice)}>
+                                <DesktopOutlined />
+                            </Radio.Button>
+                            <Radio.Button value="tablet" title={translate.formatMessage(commonMessage.tabletDevice)}>
+                                <TabletOutlined />
+                            </Radio.Button>
+                            <Radio.Button value="mobile" title={translate.formatMessage(commonMessage.mobileDevice)}>
+                                <MobileOutlined />
+                            </Radio.Button>
+                        </Radio.Group>
+                        <Button
+                            type="text"
+                            icon={<EyeOutlined />}
+                            title={translate.formatMessage(commonMessage.preview)}
+                            onClick={handleTogglePreview}
+                        />
+                        <Text type="secondary" className={styles.saveStatus}>
+                            {saveStatusText}
+                        </Text>
+                        <Button
+                            type="text"
+                            icon={<ReloadOutlined />}
+                            title={translate.formatMessage(commonMessage.refreshCanvas)}
+                            onClick={handleRefreshCanvas}
+                        />
+                        <Button icon={<SaveOutlined />} loading={saveStatus === 'saving'} onClick={handleManualSave}>
+                            {translate.formatMessage(commonMessage.save)}
+                        </Button>
+                        <Button type="primary" icon={<CloudUploadOutlined />} onClick={handlePublish}>
+                            {translate.formatMessage(commonMessage.publish)}
+                        </Button>
+                    </Space>
+                </div>
+            )}
             <div className={styles.canvasWrapper}>
-                <GrapesEditor
+                {!isPreview && (
+                    <SectionOutline
+                        key="outline"
+                        editor={editor}
+                        sections={sections}
+                        selectedId={selectedSection?.getId()}
+                    />
+                )}
+                <PageCanvasEditor
+                    key="canvas"
                     projectData={projectData}
                     initialHtml={initialHtml}
-                    style={{ height: '100%' }}
-                    onEditor={(editor) => {
-                        editorRef.current = editor;
+                    style={{ height: '100%', flex: 1, minWidth: 0 }}
+                    onEditor={(nextEditor) => {
+                        editorRef.current = nextEditor;
+                        setEditor(nextEditor);
                     }}
                     onUpdate={handleEditorUpdate}
                     onSave={handleManualSave}
                 />
+                {!isPreview && <SectionEditPanel key="edit-panel" editor={editor} section={selectedSection} />}
             </div>
         </div>
     );

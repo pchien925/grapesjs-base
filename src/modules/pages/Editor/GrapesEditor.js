@@ -1,4 +1,3 @@
-import { AppConstants, UploadFileTypes } from '@constants';
 import apiConfig from '@constants/apiConfig';
 import useFetch from '@hooks/useFetch';
 import { showErrorMessage } from '@services/notifyService';
@@ -32,11 +31,8 @@ import {
 import { registerIconComponent } from './icons';
 
 import { registerSectionBlocks } from './sectionBlocks';
-
-const buildFileUrl = (filePath) => {
-    if (!filePath) return '';
-    return `${AppConstants.contentRootUrl}${filePath}`;
-};
+import { pageBuilderStyleSectors } from './styleManager';
+import useAssetUpload from '../../../hooks/useAssetUpload';
 
 const GrapesEditor = ({
     projectData,
@@ -44,43 +40,15 @@ const GrapesEditor = ({
     onEditor,
     onUpdate,
     onSave,
+    onSectionsLoaded,
     style,
 }) => {
     const editorRef = useRef(null);
-
-    const { execute: executeUpload } = useFetch(apiConfig.file.upload, {
-        immediate: false,
-    });
+    const uploadFile = useAssetUpload(editorRef);
 
     const { execute: executeGetSections } = useFetch(apiConfig.section.getList, {
         immediate: false,
     });
-
-    const uploadFile = (ev) => {
-        const files = Array.from(
-            ev.dataTransfer ? ev.dataTransfer.files : ev.target.files || [],
-        );
-
-        files.forEach((file) => {
-            executeUpload({
-                data: {
-                    type: UploadFileTypes.LOGO,
-                    file,
-                },
-                onCompleted: (response) => {
-                    if (response.result === true && editorRef.current) {
-                        editorRef.current.AssetManager.add({
-                            src: buildFileUrl(response.data.filePath),
-                            name: file.name,
-                        });
-                    }
-                },
-                onError: () => {
-                    showErrorMessage('Upload file thất bại');
-                },
-            });
-        });
-    };
 
     return (
         <GjsEditor
@@ -96,6 +64,9 @@ const GrapesEditor = ({
                 blockManager: {
                     blocks: pageBuilderBlocks,
                 },
+                // styleManager: {
+                //     sectors: pageBuilderStyleSectors,
+                // },
                 assetManager: {
                     uploadFile,
                 },
@@ -240,6 +211,7 @@ const GrapesEditor = ({
                     onCompleted: (res) => {
                         const sections = res?.data?.content || [];
                         registerSectionBlocks(editor, sections);
+                        onSectionsLoaded?.(sections);
                     },
                     onError: () => {
                         showErrorMessage('Không thể tải danh sách section');

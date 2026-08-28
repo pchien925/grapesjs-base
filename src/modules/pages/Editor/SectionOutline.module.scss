@@ -1,0 +1,113 @@
+.outline {
+    display: flex;
+    flex-direction: column;
+    width: 250px;
+    flex-shrink: 0;
+    height: 100%;
+    border-right: 1px solid #e5e5e5;
+    background: #fafafa;
+}
+
+.header {
+    flex-shrink: 0;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+}
+
+.empty {
+    margin-top: 24px;
+}
+
+.item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+        background: #f0f0f0;
+    }
+}
+
+.itemDragging {
+    opacity: 0.4;
+}
+
+.itemActive {
+    background: #e6f0ff;
+
+    &:hover {
+        background: #e6f0ff;
+    }
+}
+
+.dropIndicator {
+    height: 2px;
+    margin: 3px 8px;
+    border-radius: 1px;
+    background: #1677ff;
+    pointer-events: none;
+}
+
+// Rendered off-screen and only used as the native drag-image snapshot
+// (see SectionOutline.js `handleDragStart`), so it never appears in normal
+// layout flow.
+.dragPreview {
+    position: fixed;
+    top: -1000px;
+    left: -1000px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: #1677ff;
+    color: #fff;
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.handle {
+    color: #999;
+    cursor: grab;
+    flex-shrink: 0;
+}
+
+.label {
+    flex: 1;
+    min-width: 0;
+}
+
+.lockIcon {
+    color: #999;
+    flex-shrink: 0;
+}
+
+.deleteIcon {
+    color: #999;
+    flex-shrink: 0;
+
+    &:hover {
+        color: #ff4d4f;
+    }
+}
+
+.footer {
+    flex-shrink: 0;
+    padding: 12px;
+    border-top: 1px solid #e5e5e5;
+}
+
+// Caps the "add section" dropdown at ~10 rows tall (antd menu items are 32px
+// each); anything beyond that scrolls instead of pushing off-screen.
+.sectionMenu {
+    max-height: 320px;
+    overflow-y: auto;
+}
