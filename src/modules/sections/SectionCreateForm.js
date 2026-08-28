@@ -38,7 +38,12 @@ const SectionCreateForm = (props) => {
                         />
                     </Col>
                     <Col span={12}>
-                        <BooleanField label={translate.formatMessage(commonMessage.lockSection)} name="isLock" />
+                        <BooleanField
+                            label={translate.formatMessage(commonMessage.lockSection)}
+                            name="isLock"
+                            formItemProps={{ label: ' ' }}
+                            style={{ flexDirection: 'row-reverse', justifyContent: 'flex-end' }}
+                        />
                     </Col>
                 </Row>
                 <div className="footer-card-form">{actions}</div>
