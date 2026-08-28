@@ -1,4 +1,5 @@
 import { AlignCenterOutlined, AlignLeftOutlined, AlignRightOutlined, PictureOutlined } from '@ant-design/icons';
+import MediaPickerModal from '@components/ImagePickerModal/MediaPickerModal';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
 import { Button, ColorPicker, Empty, Input, Radio, Typography } from 'antd';
@@ -103,18 +104,7 @@ const readComputedColor = (component, cssProp) => {
     return el ? getComputedStyleFor(el)[cssProp] : '';
 };
 
-const openAssetPicker = (editor, onSelect) => {
-    editor.AssetManager.open({
-        select: (asset, complete) => {
-            onSelect(asset.getSrc());
-            if (complete) {
-                editor.AssetManager.close();
-            }
-        },
-    });
-};
-
-const BackgroundField = ({ editor, section }) => {
+const BackgroundField = ({ section }) => {
     const translate = useTranslate();
     const style = section.getStyle();
     const [color, setColor] = useState(() => {
@@ -129,6 +119,7 @@ const BackgroundField = ({ editor, section }) => {
         const match = (style.backgroundImage || '').match(/url\((['"]?)(.*?)\1\)/);
         return match ? match[2] : '';
     });
+    const [pickerOpen, setPickerOpen] = useState(false);
 
     const applyColor = (hex) => {
         setColor(hex);
@@ -158,7 +149,7 @@ const BackgroundField = ({ editor, section }) => {
                 </Button>
             </div>
             <div className={styles.row}>
-                <Button size="small" icon={<PictureOutlined />} onClick={() => openAssetPicker(editor, applyImage)}>
+                <Button size="small" icon={<PictureOutlined />} onClick={() => setPickerOpen(true)}>
                     {translate.formatMessage(commonMessage.changeImage)}
                 </Button>
                 {image && (
@@ -167,6 +158,14 @@ const BackgroundField = ({ editor, section }) => {
                     </Button>
                 )}
             </div>
+            <MediaPickerModal
+                open={pickerOpen}
+                onCancel={() => setPickerOpen(false)}
+                onSelect={(url) => {
+                    applyImage(url);
+                    setPickerOpen(false);
+                }}
+            />
         </div>
     );
 };
@@ -247,9 +246,10 @@ const LinkField = ({ component }) => {
     );
 };
 
-const ImageField = ({ editor, component }) => {
+const ImageField = ({ component }) => {
     const translate = useTranslate();
     const [src, setSrc] = useState(component.getAttributes().src || '');
+    const [pickerOpen, setPickerOpen] = useState(false);
 
     const applySrc = (value) => {
         setSrc(value);
@@ -265,11 +265,19 @@ const ImageField = ({ editor, component }) => {
             <Button
                 size="small"
                 icon={<PictureOutlined />}
-                onClick={() => openAssetPicker(editor, applySrc)}
+                onClick={() => setPickerOpen(true)}
                 className={styles.rowGapTop}
             >
                 {translate.formatMessage(commonMessage.changeImage)}
             </Button>
+            <MediaPickerModal
+                open={pickerOpen}
+                onCancel={() => setPickerOpen(false)}
+                onSelect={(url) => {
+                    applySrc(url);
+                    setPickerOpen(false);
+                }}
+            />
         </div>
     );
 };
@@ -320,7 +328,7 @@ const SectionEditPanel = ({ editor, section }) => {
                 </Text>
             </div>
             <div className={styles.list}>
-                <BackgroundField key={`${section.getId()}-bg`} editor={editor} section={section} />
+                <BackgroundField key={`${section.getId()}-bg`} section={section} />
                 {fields.map((field) => {
                     if (field.type === 'text') {
                         return <TextField key={field.key} component={field.component} tagName={field.tagName} />;
@@ -329,7 +337,7 @@ const SectionEditPanel = ({ editor, section }) => {
                         return <LinkField key={field.key} component={field.component} />;
                     }
                     if (field.type === 'image') {
-                        return <ImageField key={field.key} editor={editor} component={field.component} />;
+                        return <ImageField key={field.key} component={field.component} />;
                     }
                     return null;
                 })}
