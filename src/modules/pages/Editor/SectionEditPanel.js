@@ -9,10 +9,12 @@ import {
 } from '@ant-design/icons';
 import MediaPickerModal from '@components/ImagePickerModal/MediaPickerModal';
 import { BaseTooltip } from '@itz/react-cms-element';
+import apiConfig from '@constants/apiConfig';
+import useFetch from '@hooks/useFetch';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
-import { Button, ColorPicker, Empty, Input, InputNumber, Radio, Select, Typography } from 'antd';
-import React, { useEffect, useMemo, useState } from 'react';
+import { AutoComplete, Button, ColorPicker, Empty, Input, InputNumber, Radio, Select, Spin, Tabs, Typography } from 'antd';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './SectionEditPanel.module.scss';
 
 const { Text } = Typography;
@@ -481,6 +483,34 @@ const TextField = ({ component, tagName }) => {
     );
 };
 
+// Maps a page/auto-complete result row (same {id, name, slug, ...} shape the
+// page list table uses) to an AutoComplete option. The option value is the
+// slug-based path so picking a page writes a ready-to-use internal href,
+// while the label keeps the page name visible for disambiguation.
+const mapPageOptions = (items) =>
+    (items || []).map((item) => ({
+        value: `${item.slug}`,
+        label: `${item.name} (${item.slug})`,
+    }));
+
+// Number field with a visible label, used throughout the button style tab
+// (mirrors the pattern ImageField uses for width/height/border-radius).
+const LabeledNumberField = ({ label, value, onChange }) => (
+    <div className={styles.numberField}>
+        <Text className={styles.numberFieldLabel}>{label}</Text>
+        <InputNumber size="small" min={0} value={value} onChange={onChange} addonAfter="px" className={styles.numberInput} title={label} />
+    </div>
+);
+
+// Color field with a visible label, paired with LabeledNumberField above so
+// the two columns of the button style tab line up evenly.
+const LabeledColorField = ({ label, value, defaultHex, onChange }) => (
+    <div className={styles.numberField}>
+        <Text className={styles.numberFieldLabel}>{label}</Text>
+        <ColorPicker value={value || defaultHex} onChangeComplete={(c) => onChange(c.toHexString())} />
+    </div>
+);
+
 const LinkField = ({ component }) => {
     const translate = useTranslate();
     // An <a> wrapping an element (eg. a linked/clickable <img>) has no text of
@@ -492,23 +522,319 @@ const LinkField = ({ component }) => {
     // really is text.
     const isMediaLink = hasElementChild(component);
 
+    const style = component.getStyle();
+    const el = component.getEl();
+
+    const [href, setHref] = useState(component.getAttributes().href || '');
+    const [pageOptions, setPageOptions] = useState([]);
+    const [searching, setSearching] = useState(false);
+    const searchTimeoutRef = useRef(null);
+    const { execute: executeSearchPages } = useFetch(apiConfig.page.autoComplete, { immediate: false });
+
+    const [width, setWidth] = useState(() => parsePx(style.width || (el && getComputedStyleFor(el).width)));
+    const [height, setHeight] = useState(() => parsePx(style.height || (el && getComputedStyleFor(el).height)));
+    const [bgColor, setBgColor] = useState(() => readComputedColor(component, 'background-color'));
+    const [borderRadius, setBorderRadius] = useState(
+        () => parsePx(style['border-radius'] || (el && getComputedStyleFor(el).borderRadius)),
+    );
+    const [borderWidth, setBorderWidth] = useState(
+        () => parsePx(style['border-width'] || (el && getComputedStyleFor(el).borderWidth)),
+    );
+    const [borderColor, setBorderColor] = useState(() => readComputedColor(component, 'border-color'));
+
+    // Inner-text styling (the button's label), same fields/logic TextField
+    // uses for headings/paragraphs.
+    const [align, setAlign] = useState(() => {
+        const own = style['text-align'];
+        if (own) {
+            return own;
+        }
+        return el ? getComputedStyleFor(el).textAlign : 'left';
+    });
+    const [textColor, setTextColor] = useState(() => readComputedColor(component, 'color'));
+    const [fontWeight, setFontWeight] = useState(() => {
+        const own = style['font-weight'];
+        return normalizeFontWeight(own || (el && getComputedStyleFor(el).fontWeight));
+    });
+    const [italic, setItalic] = useState(() => {
+        const own = style['font-style'];
+        return (own || (el && getComputedStyleFor(el).fontStyle)) === 'italic';
+    });
+    const [underline, setUnderline] = useState(() => {
+        const own = style['text-decoration'];
+        return (own || (el && getComputedStyleFor(el).textDecorationLine) || '').includes('underline');
+    });
+    const [fontSize, setFontSize] = useState(
+        () => parseFontSize(style['font-size'] || (el && getComputedStyleFor(el).fontSize)).value,
+    );
+    const [fontSizeUnit, setFontSizeUnit] = useState(
+        () => parseFontSize(style['font-size'] || (el && getComputedStyleFor(el).fontSize)).unit,
+    );
+
+    // Free-text still works (external URLs, #anchors, mailto:...) - this only
+    // *suggests* internal pages as the user types, it never forces a choice.
+    const searchPages = (keyword) => {
+        setSearching(true);
+        executeSearchPages({
+            params: { name: keyword, size: 20, page: 0 },
+            onCompleted: (response) => {
+                setPageOptions(mapPageOptions(response?.data?.content));
+                setSearching(false);
+            },
+            onError: () => setSearching(false),
+        });
+    };
+
+    useEffect(() => {
+        searchPages('');
+        return () => clearTimeout(searchTimeoutRef.current);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const handleSearch = (keyword) => {
+        clearTimeout(searchTimeoutRef.current);
+        searchTimeoutRef.current = setTimeout(() => searchPages(keyword), 300);
+    };
+
+    const commitHref = (value) => {
+        setHref(value);
+        component.addAttributes({ href: value });
+    };
+
+    const applyPx = (setter, prop) => (value) => {
+        setter(value);
+        ensureStyleTarget(component);
+        component.addStyle({ [prop]: value || value === 0 ? `${value}px` : '' });
+    };
+
+    const applyWidth = applyPx(setWidth, 'width');
+    const applyHeight = applyPx(setHeight, 'height');
+    const applyBorderRadius = applyPx(setBorderRadius, 'border-radius');
+
+    const applyBgColor = (hex) => {
+        setBgColor(hex);
+        ensureStyleTarget(component);
+        component.addStyle({ background: '', 'background-color': hex });
+    };
+
+    // Border width/color only render once `border-style` is set - defaulting
+    // it to 'solid' the first time either is touched keeps a single click
+    // from silently doing nothing.
+    const applyBorderWidth = (value) => {
+        setBorderWidth(value);
+        ensureStyleTarget(component);
+        component.addStyle({
+            'border-width': value || value === 0 ? `${value}px` : '',
+            'border-style': value || value === 0 ? 'solid' : '',
+        });
+    };
+
+    const applyBorderColor = (hex) => {
+        setBorderColor(hex);
+        ensureStyleTarget(component);
+        component.addStyle({ 'border-color': hex, 'border-style': 'solid' });
+    };
+
+    const applyAlign = (value) => {
+        setAlign(value);
+        ensureStyleTarget(component);
+        component.addStyle({ 'text-align': value });
+    };
+
+    const applyTextColor = (hex) => {
+        setTextColor(hex);
+        ensureStyleTarget(component);
+        component.addStyle({ color: hex });
+    };
+
+    const applyFontWeight = (value) => {
+        setFontWeight(value);
+        ensureStyleTarget(component);
+        component.addStyle({ 'font-weight': value });
+    };
+
+    const toggleBold = () => applyFontWeight(isBoldWeight(fontWeight) ? '400' : '700');
+
+    const toggleItalic = () => {
+        const next = !italic;
+        setItalic(next);
+        ensureStyleTarget(component);
+        component.addStyle({ 'font-style': next ? 'italic' : 'normal' });
+    };
+
+    const toggleUnderline = () => {
+        const next = !underline;
+        setUnderline(next);
+        ensureStyleTarget(component);
+        component.addStyle({ 'text-decoration': next ? 'underline' : 'none' });
+    };
+
+    const applyFontSize = (value, unit = fontSizeUnit) => {
+        setFontSize(value);
+        ensureStyleTarget(component);
+        component.addStyle({ 'font-size': value ? `${value}${unit}` : '' });
+    };
+
+    const applyFontSizeUnit = (unit) => {
+        setFontSizeUnit(unit);
+        applyFontSize(fontSize, unit);
+    };
+
     return (
         <div className={styles.field}>
             <Text strong className={styles.fieldLabel}>
                 {translate.formatMessage(commonMessage.buttonOrLink)}
             </Text>
-            {!isMediaLink && (
-                <Input
-                    defaultValue={component.getEl()?.textContent?.trim() || ''}
-                    onBlur={(e) => component.components(escapeHtml(e.target.value))}
-                    placeholder={translate.formatMessage(commonMessage.text)}
-                />
-            )}
-            <Input
-                defaultValue={component.getAttributes().href || ''}
-                onBlur={(e) => component.addAttributes({ href: e.target.value })}
-                placeholder="https://..."
-                className={isMediaLink ? undefined : styles.rowGapTop}
+            <Tabs
+                size="small"
+                items={[
+                    {
+                        key: 'button',
+                        label: translate.formatMessage(commonMessage.buttonTab),
+                        children: (
+                            <>
+                                <div className={styles.row}>
+                                    <LabeledNumberField
+                                        label={translate.formatMessage(commonMessage.width)}
+                                        value={width}
+                                        onChange={applyWidth}
+                                    />
+                                    <LabeledNumberField
+                                        label={translate.formatMessage(commonMessage.height)}
+                                        value={height}
+                                        onChange={applyHeight}
+                                    />
+                                </div>
+                                <div className={`${styles.row} ${styles.rowGapTop}`}>
+                                    <LabeledColorField
+                                        label={translate.formatMessage(commonMessage.backgroundColor)}
+                                        value={bgColor}
+                                        defaultHex="#ffffff"
+                                        onChange={applyBgColor}
+                                    />
+                                    <LabeledNumberField
+                                        label={translate.formatMessage(commonMessage.borderRadius)}
+                                        value={borderRadius}
+                                        onChange={applyBorderRadius}
+                                    />
+                                </div>
+                                <div className={`${styles.row} ${styles.rowGapTop}`}>
+                                    <LabeledNumberField
+                                        label={translate.formatMessage(commonMessage.borderWidth)}
+                                        value={borderWidth}
+                                        onChange={applyBorderWidth}
+                                    />
+                                    <LabeledColorField
+                                        label={translate.formatMessage(commonMessage.borderColor)}
+                                        value={borderColor}
+                                        defaultHex="#000000"
+                                        onChange={applyBorderColor}
+                                    />
+                                </div>
+                                <div className={`${styles.numberField} ${styles.rowGapTop}`}>
+                                    <Text className={styles.numberFieldLabel}>
+                                        {translate.formatMessage(commonMessage.linkUrl)}
+                                    </Text>
+                                    <AutoComplete
+                                        value={href}
+                                        options={pageOptions}
+                                        onSearch={handleSearch}
+                                        onSelect={commitHref}
+                                        onChange={setHref}
+                                        onBlur={() => commitHref(href)}
+                                        notFoundContent={searching ? <Spin size="small" /> : undefined}
+                                        placeholder="https://... hoặc chọn 1 trang"
+                                        style={{ width: '100%' }}
+                                    />
+                                </div>
+                            </>
+                        ),
+                    },
+                    !isMediaLink && {
+                        key: 'text',
+                        label: translate.formatMessage(commonMessage.text),
+                        children: (
+                            <>
+                                <Input
+                                    defaultValue={component.getEl()?.textContent?.trim() || ''}
+                                    onBlur={(e) => component.components(escapeHtml(e.target.value))}
+                                    placeholder={translate.formatMessage(commonMessage.text)}
+                                />
+                                <div className={`${styles.row} ${styles.rowGapTop}`}>
+                                    <ColorPicker
+                                        value={textColor || '#000000'}
+                                        onChangeComplete={(c) => applyTextColor(c.toHexString())}
+                                    />
+                                    <BaseTooltip title={translate.formatMessage(commonMessage.bold)}>
+                                        <Button
+                                            size="small"
+                                            type={isBoldWeight(fontWeight) ? 'primary' : 'default'}
+                                            icon={<BoldOutlined />}
+                                            onClick={toggleBold}
+                                        />
+                                    </BaseTooltip>
+                                    <BaseTooltip title={translate.formatMessage(commonMessage.italic)}>
+                                        <Button
+                                            size="small"
+                                            type={italic ? 'primary' : 'default'}
+                                            icon={<ItalicOutlined />}
+                                            onClick={toggleItalic}
+                                        />
+                                    </BaseTooltip>
+                                    <BaseTooltip title={translate.formatMessage(commonMessage.underline)}>
+                                        <Button
+                                            size="small"
+                                            type={underline ? 'primary' : 'default'}
+                                            icon={<UnderlineOutlined />}
+                                            onClick={toggleUnderline}
+                                        />
+                                    </BaseTooltip>
+                                    <Radio.Group size="small" value={align} onChange={(e) => applyAlign(e.target.value)}>
+                                        <Radio.Button value="left">
+                                            <AlignLeftOutlined />
+                                        </Radio.Button>
+                                        <Radio.Button value="center">
+                                            <AlignCenterOutlined />
+                                        </Radio.Button>
+                                        <Radio.Button value="right">
+                                            <AlignRightOutlined />
+                                        </Radio.Button>
+                                    </Radio.Group>
+                                </div>
+                                <div className={`${styles.row} ${styles.rowGapTop}`}>
+                                    <InputNumber
+                                        size="small"
+                                        min={FONT_SIZE_LIMITS[fontSizeUnit].min}
+                                        max={FONT_SIZE_LIMITS[fontSizeUnit].max}
+                                        step={FONT_SIZE_LIMITS[fontSizeUnit].step}
+                                        value={fontSize}
+                                        onChange={(value) => applyFontSize(value)}
+                                        addonAfter={
+                                            <Select
+                                                size="small"
+                                                value={fontSizeUnit}
+                                                onChange={applyFontSizeUnit}
+                                                options={FONT_SIZE_UNIT_OPTIONS}
+                                                className={styles.fontSizeUnitSelect}
+                                                popupMatchSelectWidth={false}
+                                            />
+                                        }
+                                        className={styles.fontSizeInput}
+                                        title={translate.formatMessage(commonMessage.fontSize)}
+                                    />
+                                    <Select
+                                        size="small"
+                                        value={fontWeight}
+                                        onChange={applyFontWeight}
+                                        options={FONT_WEIGHT_OPTIONS}
+                                        className={styles.fontWeightSelect}
+                                        title={translate.formatMessage(commonMessage.fontWeight)}
+                                    />
+                                </div>
+                            </>
+                        ),
+                    },
+                ].filter(Boolean)}
             />
         </div>
     );
