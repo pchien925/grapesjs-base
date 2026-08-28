@@ -212,6 +212,15 @@ const GrapesEditor = ({
                     editor.setComponents(initialHtml);
                 }
 
+                // Hover + drag resize handles for every block, including layout
+                // wrappers (section/container/row/col/grid). Resizing a flex/grid
+                // child writes an inline width/height that can look different across
+                // desktop/tablet/mobile — that's an accepted trade-off here.
+                editor.on('component:create', (component) => {
+                    if (component.get('type') === 'wrapper') return;
+                    component.set('resizable', true);
+                });
+
                 editor.Keymaps.add(
                     'pb:save',
                     'ctrl+s, command+s',
