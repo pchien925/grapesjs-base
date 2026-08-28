@@ -1,0 +1,55 @@
+.gridWrapper {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 16px;
+}
+
+.imageWrapper {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #e3e8ed;
+    border-radius: 12px;
+    background: #fafafa;
+    box-shadow: 0 2px 8px rgba(6, 24, 39, 0.06);
+    transition: 160ms ease;
+
+    &:hover {
+        border-color: #a8caff;
+        box-shadow: 0 8px 22px rgba(6, 24, 39, 0.13);
+        transform: translateY(-2px);
+    }
+
+    > img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        padding: 8px;
+        object-fit: contain;
+        object-position: center;
+    }
+}
+
+.iconFooter {
+    display: flex;
+    height: 40px;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 5px 4px 11px;
+    color: #384957;
+    background: #fff;
+    border-top: 1px solid #e3e8ed;
+
+    > span {
+        min-width: 0;
+        flex: 1;
+        overflow: hidden;
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.deleteButton {
+    flex: 0 0 auto;
+    border-radius: 7px;
+}

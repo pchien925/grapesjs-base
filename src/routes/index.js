@@ -1,6 +1,7 @@
 import { PageNotAllowed, PageNotFound } from '@itz/react-cms-element';
 import groupPermissionRoutes from '@modules/groupPermission/routes';
 import LoginPage from '@modules/login/index';
+import mediaRoutes from '@modules/media/routes';
 import pagesRoutes from '@modules/pages/routes';
 import ProfilePage from '@modules/profile/index';
 import sectionsRoutes from '@modules/sections/routes';
@@ -42,6 +43,7 @@ const routes = {
     ...settingsRoutes,
     ...pagesRoutes,
     ...sectionsRoutes,
+    ...mediaRoutes,
     // keep this at last
     notFound: {
         component: PageNotFound,

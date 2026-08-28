@@ -243,4 +243,12 @@ export const commonMessage = defineMessages({
     paragraph: 'Đoạn văn',
     quote: 'Trích dẫn',
     listItem: 'Mục danh sách',
+    media: 'Media',
+    mediaManagement: 'Quản lý media',
+    mediaUrl: 'Đường dẫn',
+    uploadMedia: 'Tải lên',
+    uploadMediaSuccess: 'Tải lên media thành công',
+    uploadMediaFailed: 'Tải lên media thất bại',
+    deleteMedia: 'Xoá media',
+    noMedia: 'Chưa có media nào',
 });

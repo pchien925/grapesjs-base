@@ -35,6 +35,11 @@ export const navMenuConfig = [
                 key: 'sections',
                 path: routes.sectionListPage.path,
             },
+            {
+                label: <FormattedMessage defaultMessage="Media" />,
+                key: 'media',
+                path: routes.mediaListPage.path,
+            },
         ],
     },
     {
