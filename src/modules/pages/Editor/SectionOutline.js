@@ -1,8 +1,9 @@
 import { DeleteOutlined, HolderOutlined, LockOutlined, PlusOutlined } from '@ant-design/icons';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
-import { Button, Dropdown, Empty, Popconfirm, Typography } from 'antd';
+import { Button, Collapse, Dropdown, Empty, Popconfirm, Typography } from 'antd';
 import React, { useEffect, useRef, useState } from 'react';
+import PageSettingsPanel from './PageSettingsPanel';
 import { buildSectionContent } from './sectionBlocks';
 import styles from './SectionOutline.module.scss';
 
@@ -164,6 +165,19 @@ const SectionOutline = ({ editor, sections = [], selectedId }) => {
 
     return (
         <div className={styles.outline}>
+            {editor && (
+                <Collapse
+                    ghost
+                    className={styles.pageSettingsCollapse}
+                    items={[
+                        {
+                            key: 'page-settings',
+                            label: translate.formatMessage(commonMessage.pageSettings),
+                            children: <PageSettingsPanel editor={editor} />,
+                        },
+                    ]}
+                />
+            )}
             <div className={styles.header}>
                 <Text strong>{translate.formatMessage(commonMessage.pageSections)}</Text>
             </div>

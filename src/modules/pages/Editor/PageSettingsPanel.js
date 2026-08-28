@@ -4,9 +4,10 @@ import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
 import { Button, ColorPicker, Select, Typography } from 'antd';
 import React, { useState } from 'react';
-// Shares SectionEditPanel's layout classes (panel/header/list/field/row/...)
-// so page-level settings look identical to section fields instead of a
-// separate visual language.
+// Shares SectionEditPanel's layout classes (list/field/row/...) so page-level
+// settings look identical to section fields instead of a separate visual
+// language. Rendered as the body of a collapsible panel in SectionOutline, so
+// it has no panel/header chrome of its own.
 import styles from './SectionEditPanel.module.scss';
 
 const { Text } = Typography;
@@ -92,40 +93,32 @@ const PageSettingsPanel = ({ editor }) => {
     };
 
     return (
-        <div className={styles.panel}>
-            <div className={styles.header}>
-                <Text strong>{translate.formatMessage(commonMessage.pageSettings)}</Text>
+        <div className={styles.list}>
+            <div className={styles.field}>
+                <Text strong className={styles.fieldLabel}>
+                    {translate.formatMessage(commonMessage.pageFont)}
+                </Text>
+                <Select value={font} options={FONT_OPTIONS} onChange={applyFont} style={{ width: '100%' }} />
             </div>
-            <div className={styles.list}>
-                <div className={styles.field}>
-                    <Text strong className={styles.fieldLabel}>
-                        {translate.formatMessage(commonMessage.pageFont)}
-                    </Text>
-                    <Select value={font} options={FONT_OPTIONS} onChange={applyFont} style={{ width: '100%' }} />
+            <div className={styles.field}>
+                <Text strong className={styles.fieldLabel}>
+                    {translate.formatMessage(commonMessage.pageBackground)}
+                </Text>
+                <div className={styles.row}>
+                    <ColorPicker value={color || '#ffffff'} onChangeComplete={(c) => applyColor(c.toHexString())} />
+                    <Button size="small" onClick={() => applyColor('')}>
+                        {translate.formatMessage(commonMessage.resetColor)}
+                    </Button>
                 </div>
-                <div className={styles.field}>
-                    <Text strong className={styles.fieldLabel}>
-                        {translate.formatMessage(commonMessage.pageBackground)}
-                    </Text>
-                    <div className={styles.row}>
-                        <ColorPicker
-                            value={color || '#ffffff'}
-                            onChangeComplete={(c) => applyColor(c.toHexString())}
-                        />
-                        <Button size="small" onClick={() => applyColor('')}>
-                            {translate.formatMessage(commonMessage.resetColor)}
+                <div className={styles.row}>
+                    <Button size="small" icon={<PictureOutlined />} onClick={() => setPickerOpen(true)}>
+                        {translate.formatMessage(commonMessage.changeImage)}
+                    </Button>
+                    {image && (
+                        <Button size="small" onClick={() => applyImage('')}>
+                            {translate.formatMessage(commonMessage.removeImage)}
                         </Button>
-                    </div>
-                    <div className={styles.row}>
-                        <Button size="small" icon={<PictureOutlined />} onClick={() => setPickerOpen(true)}>
-                            {translate.formatMessage(commonMessage.changeImage)}
-                        </Button>
-                        {image && (
-                            <Button size="small" onClick={() => applyImage('')}>
-                                {translate.formatMessage(commonMessage.removeImage)}
-                            </Button>
-                        )}
-                    </div>
+                    )}
                 </div>
             </div>
             <MediaPickerModal
