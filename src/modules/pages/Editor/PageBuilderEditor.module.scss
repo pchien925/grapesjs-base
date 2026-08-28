@@ -6,6 +6,7 @@
 }
 
 .toolbar {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -15,9 +16,14 @@
     flex-shrink: 0;
 }
 
+.toolbarCenter {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
 .saveStatus {
-    min-width: 140px;
-    text-align: right;
     font-size: 12px;
 }
 
@@ -25,6 +31,18 @@
     display: flex;
     flex: 1;
     min-height: 0;
+}
+
+.outlineWrap,
+.editPanelWrap {
+    width: 265px;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: width 0.2s ease;
+}
+
+.panelCollapsed {
+    width: 0;
 }
 
 .notFoundWrapper,

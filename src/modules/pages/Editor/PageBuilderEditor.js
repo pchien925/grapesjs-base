@@ -10,6 +10,7 @@ import {
     TabletOutlined,
     UndoOutlined,
 } from '@ant-design/icons';
+import { BaseTooltip } from '@itz/react-cms-element';
 import apiConfig from '@constants/apiConfig';
 import useFetch from '@hooks/useFetch';
 import useTranslate from '@hooks/useTranslate';
@@ -52,6 +53,7 @@ const PageBuilderEditor = ({ pageOptions }) => {
     const editorRef = useRef(null);
     const versionRef = useRef(null);
     const hasUnsavedChangesRef = useRef(false);
+    const canvasContainerRef = useRef(null);
 
     const { execute: executeGet } = useFetch(apiConfig.page.getById, { immediate: false });
     const { execute: executeAutosave } = useFetch(apiConfig.page.autosave, { immediate: false });
@@ -97,6 +99,29 @@ const PageBuilderEditor = ({ pageOptions }) => {
             editor.off('component:selected', handleSelect);
             editor.off('component:deselected', handleDeselect);
             editor.off('project:load', handleDeselect);
+        };
+    }, [editor]);
+
+    // Toggling preview (or any other layout change) resizes the canvas
+    // container via CSS, not a window resize event, so GrapesJS's cached
+    // canvas offsets used to position the hover/select highlighter go stale.
+    // Re-sync them on every actual size change, including mid-transition.
+    useEffect(() => {
+        if (!editor || !canvasContainerRef.current) return undefined;
+
+        let rafId = null;
+        const resizeObserver = new ResizeObserver(() => {
+            if (rafId) return;
+            rafId = requestAnimationFrame(() => {
+                rafId = null;
+                editor.refresh();
+            });
+        });
+        resizeObserver.observe(canvasContainerRef.current);
+
+        return () => {
+            if (rafId) cancelAnimationFrame(rafId);
+            resizeObserver.disconnect();
         };
     }, [editor]);
 
@@ -275,102 +300,91 @@ const PageBuilderEditor = ({ pageOptions }) => {
 
     return (
         <div className={styles.editorPage}>
-            {isPreview ? (
-                <div className={styles.toolbar}>
-                    <Space>
-                        <Text strong>{pageName}</Text>
-                    </Space>
-                    <Space>
-                        <Button icon={<EyeOutlined />} onClick={handleTogglePreview}>
-                            {translate.formatMessage(commonMessage.exitPreview)}
-                        </Button>
-                    </Space>
-                </div>
-            ) : (
-                <div className={styles.toolbar}>
-                    <Space>
+            <div className={styles.toolbar}>
+                <Space>
+                    <BaseTooltip title={translate.formatMessage(commonMessage.backToList)}>
                         <Button
                             type="text"
                             icon={<ArrowLeftOutlined />}
                             onClick={() => navigate(pageOptions.listPageUrl)}
                         />
-                        <Text strong>{pageName}</Text>
-                        {publishedAt ? (
-                            <Tag color="green">{translate.formatMessage(commonMessage.published)}</Tag>
-                        ) : (
-                            <Tag>{translate.formatMessage(commonMessage.draft)}</Tag>
-                        )}
-                    </Space>
-                    <Space>
-                        <Button
-                            type="text"
-                            icon={<UndoOutlined />}
-                            title={translate.formatMessage(commonMessage.undo)}
-                            onClick={handleUndo}
-                        />
-                        <Button
-                            type="text"
-                            icon={<RedoOutlined />}
-                            title={translate.formatMessage(commonMessage.redo)}
-                            onClick={handleRedo}
-                        />
-                        <Radio.Group value={device} onChange={(e) => handleSetDevice(e.target.value)}>
-                            <Radio.Button value="desktop" title={translate.formatMessage(commonMessage.desktopDevice)}>
-                                <DesktopOutlined />
-                            </Radio.Button>
-                            <Radio.Button value="tablet" title={translate.formatMessage(commonMessage.tabletDevice)}>
-                                <TabletOutlined />
-                            </Radio.Button>
-                            <Radio.Button value="mobile" title={translate.formatMessage(commonMessage.mobileDevice)}>
-                                <MobileOutlined />
-                            </Radio.Button>
-                        </Radio.Group>
-                        <Button
-                            type="text"
-                            icon={<EyeOutlined />}
-                            title={translate.formatMessage(commonMessage.preview)}
-                            onClick={handleTogglePreview}
-                        />
+                    </BaseTooltip>
+                    <Text strong>{pageName}</Text>
+                    {publishedAt ? (
+                        <Tag color="green">{translate.formatMessage(commonMessage.published)}</Tag>
+                    ) : (
+                        <Tag>{translate.formatMessage(commonMessage.draft)}</Tag>
+                    )}
+                    {saveStatusText && (
                         <Text type="secondary" className={styles.saveStatus}>
                             {saveStatusText}
                         </Text>
-                        <Button
-                            type="text"
-                            icon={<ReloadOutlined />}
-                            title={translate.formatMessage(commonMessage.refreshCanvas)}
-                            onClick={handleRefreshCanvas}
-                        />
-                        <Button icon={<SaveOutlined />} loading={saveStatus === 'saving'} onClick={handleManualSave}>
-                            {translate.formatMessage(commonMessage.save)}
-                        </Button>
-                        <Button type="primary" icon={<CloudUploadOutlined />} onClick={handlePublish}>
-                            {translate.formatMessage(commonMessage.publish)}
-                        </Button>
-                    </Space>
-                </div>
-            )}
+                    )}
+                </Space>
+                <Space className={styles.toolbarCenter}>
+                    <Radio.Group value={device} onChange={(e) => handleSetDevice(e.target.value)}>
+                        <Radio.Button value="desktop" title={translate.formatMessage(commonMessage.desktopDevice)}>
+                            <DesktopOutlined />
+                        </Radio.Button>
+                        <Radio.Button value="tablet" title={translate.formatMessage(commonMessage.tabletDevice)}>
+                            <TabletOutlined />
+                        </Radio.Button>
+                        <Radio.Button value="mobile" title={translate.formatMessage(commonMessage.mobileDevice)}>
+                            <MobileOutlined />
+                        </Radio.Button>
+                    </Radio.Group>
+                </Space>
+                <Space>
+                    {!isPreview && (
+                        <>
+                            <BaseTooltip title={translate.formatMessage(commonMessage.undo)}>
+                                <Button type="text" icon={<UndoOutlined />} onClick={handleUndo} />
+                            </BaseTooltip>
+                            <BaseTooltip title={translate.formatMessage(commonMessage.redo)}>
+                                <Button type="text" icon={<RedoOutlined />} onClick={handleRedo} />
+                            </BaseTooltip>
+                            <BaseTooltip title={translate.formatMessage(commonMessage.refreshCanvas)}>
+                                <Button type="text" icon={<ReloadOutlined />} onClick={handleRefreshCanvas} />
+                            </BaseTooltip>
+                        </>
+                    )}
+                    <Button icon={<EyeOutlined />} onClick={handleTogglePreview}>
+                        {translate.formatMessage(isPreview ? commonMessage.exitPreview : commonMessage.preview)}
+                    </Button>
+                    <Button icon={<SaveOutlined />} loading={saveStatus === 'saving'} onClick={handleManualSave}>
+                        {translate.formatMessage(commonMessage.save)}
+                    </Button>
+                    <Button type="primary" icon={<CloudUploadOutlined />} onClick={handlePublish}>
+                        {translate.formatMessage(commonMessage.publish)}
+                    </Button>
+                </Space>
+            </div>
             <div className={styles.canvasWrapper}>
-                {!isPreview && (
+                <div className={`${styles.outlineWrap} ${isPreview ? styles.panelCollapsed : ''}`}>
                     <SectionOutline
                         key="outline"
                         editor={editor}
                         sections={sections}
                         selectedId={selectedSection?.getId()}
                     />
-                )}
-                <PageCanvasEditor
-                    key="canvas"
-                    projectData={projectData}
-                    initialHtml={initialHtml}
-                    style={{ height: '100%', flex: 1, minWidth: 0 }}
-                    onEditor={(nextEditor) => {
-                        editorRef.current = nextEditor;
-                        setEditor(nextEditor);
-                    }}
-                    onUpdate={handleEditorUpdate}
-                    onSave={handleManualSave}
-                />
-                {!isPreview && <SectionEditPanel key="edit-panel" editor={editor} section={selectedSection} />}
+                </div>
+                <div ref={canvasContainerRef} style={{ height: '100%', flex: 1, minWidth: 0 }}>
+                    <PageCanvasEditor
+                        key="canvas"
+                        projectData={projectData}
+                        initialHtml={initialHtml}
+                        style={{ height: '100%', width: '100%' }}
+                        onEditor={(nextEditor) => {
+                            editorRef.current = nextEditor;
+                            setEditor(nextEditor);
+                        }}
+                        onUpdate={handleEditorUpdate}
+                        onSave={handleManualSave}
+                    />
+                </div>
+                <div className={`${styles.editPanelWrap} ${isPreview ? styles.panelCollapsed : ''}`}>
+                    <SectionEditPanel key="edit-panel" editor={editor} section={selectedSection} />
+                </div>
             </div>
         </div>
     );

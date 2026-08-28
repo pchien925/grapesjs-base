@@ -3,7 +3,7 @@ import MediaPickerModal from '@components/ImagePickerModal/MediaPickerModal';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
 import { Button, ColorPicker, Empty, Input, Radio, Typography } from 'antd';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import styles from './SectionEditPanel.module.scss';
 
 const { Text } = Typography;
@@ -140,6 +140,36 @@ const resolveBackgroundTarget = (section) => {
         target = children.at(0);
     }
     return target;
+};
+
+// Each field reads its initial value from the GrapesJS component only once,
+// on mount (`useState(() => ...)` / `defaultValue`). That's fine for edits
+// made *through this panel*, but changes made directly on the canvas (RTE
+// text editing, the built-in Style/Trait managers, etc.) mutate the model
+// without React ever knowing, so the panel kept showing stale values until
+// the user re-selected the section. Bumping a version counter whenever the
+// component's style/attributes change - or its children reset, which is how
+// GrapesJS's RTE writes edited text back to the model - lets callers remount
+// the field so it re-reads fresh values, without turning every field's
+// inputs into fully controlled components.
+const useComponentVersion = (component) => {
+    const [version, setVersion] = useState(0);
+
+    useEffect(() => {
+        if (!component) {
+            return undefined;
+        }
+        const bump = () => setVersion((v) => v + 1);
+        const children = component.components();
+        component.on('change:style change:attributes', bump);
+        children.on('add remove reset', bump);
+        return () => {
+            component.off('change:style change:attributes', bump);
+            children.off('add remove reset', bump);
+        };
+    }, [component]);
+
+    return version;
 };
 
 const BackgroundField = ({ section: rawSection }) => {
@@ -357,6 +387,29 @@ const ImageField = ({ component }) => {
     );
 };
 
+// Thin wrappers so each field remounts (and re-reads the model) when it
+// changes from outside this panel, while keeping the field components above
+// simple/uncontrolled. `key={version}` is what forces the remount.
+const SyncedBackgroundField = ({ section }) => {
+    const version = useComponentVersion(section);
+    return <BackgroundField key={version} section={section} />;
+};
+
+const SyncedTextField = ({ component, tagName }) => {
+    const version = useComponentVersion(component);
+    return <TextField key={version} component={component} tagName={tagName} />;
+};
+
+const SyncedLinkField = ({ component }) => {
+    const version = useComponentVersion(component);
+    return <LinkField key={version} component={component} />;
+};
+
+const SyncedImageField = ({ component }) => {
+    const version = useComponentVersion(component);
+    return <ImageField key={version} component={component} />;
+};
+
 const SectionEditPanel = ({ editor, section }) => {
     const translate = useTranslate();
     const fields = useMemo(() => collectFields(section), [section]);
@@ -403,16 +456,16 @@ const SectionEditPanel = ({ editor, section }) => {
                 </Text>
             </div>
             <div className={styles.list}>
-                <BackgroundField key={`${section.getId()}-bg`} section={section} />
+                <SyncedBackgroundField key={`${section.getId()}-bg`} section={section} />
                 {fields.map((field) => {
                     if (field.type === 'text') {
-                        return <TextField key={field.key} component={field.component} tagName={field.tagName} />;
+                        return <SyncedTextField key={field.key} component={field.component} tagName={field.tagName} />;
                     }
                     if (field.type === 'link') {
-                        return <LinkField key={field.key} component={field.component} />;
+                        return <SyncedLinkField key={field.key} component={field.component} />;
                     }
                     if (field.type === 'image') {
-                        return <ImageField key={field.key} component={field.component} />;
+                        return <SyncedImageField key={field.key} component={field.component} />;
                     }
                     return null;
                 })}
