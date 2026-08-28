@@ -411,19 +411,6 @@ const TextField = ({ component, tagName }) => {
             />
             <div className={styles.row}>
                 <ColorPicker value={color || '#000000'} onChangeComplete={(c) => applyColor(c.toHexString())} />
-                <Radio.Group size="small" value={align} onChange={(e) => applyAlign(e.target.value)}>
-                    <Radio.Button value="left">
-                        <AlignLeftOutlined />
-                    </Radio.Button>
-                    <Radio.Button value="center">
-                        <AlignCenterOutlined />
-                    </Radio.Button>
-                    <Radio.Button value="right">
-                        <AlignRightOutlined />
-                    </Radio.Button>
-                </Radio.Group>
-            </div>
-            <div className={styles.row}>
                 <BaseTooltip title={translate.formatMessage(commonMessage.bold)}>
                     <Button
                         size="small"
@@ -448,6 +435,17 @@ const TextField = ({ component, tagName }) => {
                         onClick={toggleUnderline}
                     />
                 </BaseTooltip>
+                <Radio.Group size="small" value={align} onChange={(e) => applyAlign(e.target.value)}>
+                    <Radio.Button value="left">
+                        <AlignLeftOutlined />
+                    </Radio.Button>
+                    <Radio.Button value="center">
+                        <AlignCenterOutlined />
+                    </Radio.Button>
+                    <Radio.Button value="right">
+                        <AlignRightOutlined />
+                    </Radio.Button>
+                </Radio.Group>
             </div>
             <div className={styles.row}>
                 <InputNumber
@@ -516,14 +514,48 @@ const LinkField = ({ component }) => {
     );
 };
 
+// Only the numeric px magnitude is editable here (not unit/percent), so a
+// plain int parse is enough - anything non-numeric (eg. 'auto' or '') reads
+// back as an empty field rather than 0, so the input doesn't lie about a size
+// that was never actually set.
+const parsePx = (value) => {
+    const match = /^([\d.]+)px$/.exec(String(value || '').trim());
+    return match ? parseFloat(match[1]) : undefined;
+};
+
 const ImageField = ({ component }) => {
     const translate = useTranslate();
+    const style = component.getStyle();
+    const el = component.getEl();
     const [src, setSrc] = useState(component.getAttributes().src || '');
     const [pickerOpen, setPickerOpen] = useState(false);
+    const [width, setWidth] = useState(() => parsePx(style.width || (el && getComputedStyleFor(el).width)));
+    const [height, setHeight] = useState(() => parsePx(style.height || (el && getComputedStyleFor(el).height)));
+    const [borderRadius, setBorderRadius] = useState(
+        () => parsePx(style['border-radius'] || (el && getComputedStyleFor(el).borderRadius)),
+    );
 
     const applySrc = (value) => {
         setSrc(value);
         component.addAttributes({ src: value });
+    };
+
+    const applyWidth = (value) => {
+        setWidth(value);
+        ensureStyleTarget(component);
+        component.addStyle({ width: value || value === 0 ? `${value}px` : '' });
+    };
+
+    const applyHeight = (value) => {
+        setHeight(value);
+        ensureStyleTarget(component);
+        component.addStyle({ height: value || value === 0 ? `${value}px` : '' });
+    };
+
+    const applyBorderRadius = (value) => {
+        setBorderRadius(value);
+        ensureStyleTarget(component);
+        component.addStyle({ 'border-radius': value || value === 0 ? `${value}px` : '' });
     };
 
     return (
@@ -540,6 +572,46 @@ const ImageField = ({ component }) => {
             >
                 {translate.formatMessage(commonMessage.changeImage)}
             </Button>
+            <div className={`${styles.row} ${styles.rowGapTop}`}>
+                <div className={styles.numberField}>
+                    <Text className={styles.numberFieldLabel}>{translate.formatMessage(commonMessage.width)}</Text>
+                    <InputNumber
+                        size="small"
+                        min={0}
+                        value={width}
+                        onChange={applyWidth}
+                        addonAfter="px"
+                        className={styles.numberInput}
+                        title={translate.formatMessage(commonMessage.width)}
+                    />
+                </div>
+                <div className={styles.numberField}>
+                    <Text className={styles.numberFieldLabel}>{translate.formatMessage(commonMessage.height)}</Text>
+                    <InputNumber
+                        size="small"
+                        min={0}
+                        value={height}
+                        onChange={applyHeight}
+                        addonAfter="px"
+                        className={styles.numberInput}
+                        title={translate.formatMessage(commonMessage.height)}
+                    />
+                </div>
+            </div>
+            <div className={`${styles.row} ${styles.rowGapTop}`}>
+                <div className={styles.numberField}>
+                    <Text className={styles.numberFieldLabel}>{translate.formatMessage(commonMessage.borderRadius)}</Text>
+                    <InputNumber
+                        size="small"
+                        min={0}
+                        value={borderRadius}
+                        onChange={applyBorderRadius}
+                        addonAfter="px"
+                        className={styles.numberInput}
+                        title={translate.formatMessage(commonMessage.borderRadius)}
+                    />
+                </div>
+            </div>
             <MediaPickerModal
                 open={pickerOpen}
                 onCancel={() => setPickerOpen(false)}

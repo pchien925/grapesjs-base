@@ -56,6 +56,10 @@ const PageSettingsPanel = ({ editor }) => {
     const [font, setFont] = useState(style['font-family'] || '');
     const [color, setColor] = useState(style['background-color'] || '');
     const [image, setImage] = useState(extractUrl(style['background-image']));
+    // 'single' = one image scaled to cover the whole page; 'repeat' = the image
+    // tiled at its natural size. Read from the existing CSS so a page saved
+    // before this option existed (always cover/no-repeat) still shows 'single'.
+    const [repeatMode, setRepeatMode] = useState(style['background-repeat'] === 'repeat' ? 'repeat' : 'single');
     const [pickerOpen, setPickerOpen] = useState(false);
 
     const applyFont = (value) => {
@@ -82,14 +86,26 @@ const PageSettingsPanel = ({ editor }) => {
         wrapper.addStyle({ background: '', 'background-color': hex });
     };
 
+    const backgroundImageStyle = (src, mode) => ({
+        'background-image': src ? `url(${src})` : 'none',
+        'background-size': src ? (mode === 'repeat' ? 'auto' : 'cover') : '',
+        'background-repeat': src ? (mode === 'repeat' ? 'repeat' : 'no-repeat') : '',
+        'background-position': src ? (mode === 'repeat' ? '0 0' : 'center') : '',
+    });
+
     const applyImage = (src) => {
         setImage(src);
         ensureStyleTarget(wrapper);
-        wrapper.addStyle({
-            'background-image': src ? `url(${src})` : 'none',
-            'background-size': src ? 'cover' : '',
-            'background-position': src ? 'center' : '',
-        });
+        wrapper.addStyle(backgroundImageStyle(src, repeatMode));
+    };
+
+    const applyRepeatMode = (mode) => {
+        setRepeatMode(mode);
+        if (!image) {
+            return;
+        }
+        ensureStyleTarget(wrapper);
+        wrapper.addStyle(backgroundImageStyle(image, mode));
     };
 
     return (
@@ -110,7 +126,13 @@ const PageSettingsPanel = ({ editor }) => {
                         {translate.formatMessage(commonMessage.resetColor)}
                     </Button>
                 </div>
-                <div className={styles.row}>
+            </div>
+            <div className={styles.field}>
+                <Text strong className={styles.fieldLabel}>
+                    {translate.formatMessage(commonMessage.pageBackgroundImage)}
+                </Text>
+                {image && <img src={image} alt="" className={styles.imagePreview} />}
+                <div className={`${styles.row} ${image ? styles.rowGapTop : ''}`}>
                     <Button size="small" icon={<PictureOutlined />} onClick={() => setPickerOpen(true)}>
                         {translate.formatMessage(commonMessage.changeImage)}
                     </Button>
@@ -119,6 +141,21 @@ const PageSettingsPanel = ({ editor }) => {
                             {translate.formatMessage(commonMessage.removeImage)}
                         </Button>
                     )}
+                </div>
+                <div className={`${styles.numberField} ${styles.rowGapTop}`}>
+                    <Text className={styles.numberFieldLabel}>
+                        {translate.formatMessage(commonMessage.backgroundImageMode)}
+                    </Text>
+                    <Select
+                        size="small"
+                        value={repeatMode}
+                        onChange={applyRepeatMode}
+                        options={[
+                            { value: 'single', label: translate.formatMessage(commonMessage.backgroundImageModeSingle) },
+                            { value: 'repeat', label: translate.formatMessage(commonMessage.backgroundImageModeRepeat) },
+                        ]}
+                        title={translate.formatMessage(commonMessage.backgroundImageMode)}
+                    />
                 </div>
             </div>
             <MediaPickerModal
