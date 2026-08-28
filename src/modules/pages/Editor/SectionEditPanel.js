@@ -56,6 +56,22 @@ const hasElementChild = (component) => component.components().some((child) => !!
 // they have no real text to show. This is generic on purpose: it has to work
 // for both the built-in Hero/CTA/3-tính-năng blocks and arbitrary sections
 // authored in SectionBuilderEditor.
+// A link's own subtree is never visited by `visit` below (it always stops at
+// the <a>), so a logo-style `<a><img/></a>` would otherwise have no way to
+// change the picture itself - only the anchor's href/box styling. Finding the
+// first <img> anywhere inside lets LinkField offer an inline "Đổi ảnh"
+// alongside the link fields, instead of silently dropping that capability.
+const findFirstImage = (component) => {
+    if (component.get('tagName') === 'img') {
+        return component;
+    }
+    let found = null;
+    component.components().forEach((child) => {
+        found = found || findFirstImage(child);
+    });
+    return found;
+};
+
 const collectFields = (section) => {
     const fields = [];
 
@@ -72,7 +88,7 @@ const collectFields = (section) => {
         }
 
         if (tagName === 'a') {
-            fields.push({ key: component.getId(), type: 'link', component });
+            fields.push({ key: component.getId(), type: 'link', component, imageComponent: findFirstImage(component) });
             return;
         }
 
@@ -507,23 +523,39 @@ const LabeledNumberField = ({ label, value, onChange }) => (
 const LabeledColorField = ({ label, value, defaultHex, onChange }) => (
     <div className={styles.numberField}>
         <Text className={styles.numberFieldLabel}>{label}</Text>
-        <ColorPicker value={value || defaultHex} onChangeComplete={(c) => onChange(c.toHexString())} />
+        <ColorPicker
+            value={value || defaultHex}
+            onChangeComplete={(c) => onChange(c.toHexString())}
+            className={styles.colorPickerTrigger}
+        />
     </div>
 );
 
-const LinkField = ({ component }) => {
+const LinkField = ({ component, imageComponent }) => {
     const translate = useTranslate();
-    // An <a> wrapping an element (eg. a linked/clickable <img>) has no text of
-    // its own - `textContent` is always empty for it. Showing a text input in
-    // that case is misleading (nothing was ever "left blank" by the author),
-    // and worse: `component.components(...)` on blur *replaces* the anchor's
-    // children outright, so blurring that always-empty field silently wiped
-    // out the image inside. Only offer text editing when the link's content
-    // really is text.
-    const isMediaLink = hasElementChild(component);
-
     const style = component.getStyle();
     const el = component.getEl();
+
+    const [imageSrc, setImageSrc] = useState(imageComponent?.getAttributes().src || '');
+    const [imagePickerOpen, setImagePickerOpen] = useState(false);
+
+    const applyImageSrc = (value) => {
+        setImageSrc(value);
+        imageComponent?.addAttributes({ src: value });
+    };
+    // `hasElementChild` alone isn't the right test here: a button very
+    // commonly wraps its label in a decorative <span> (eg. `<a><span>Mua
+    // ngay</span></a>`), which has an element child but real text to edit -
+    // using that check hid the text tab for exactly that common case. What
+    // actually matters is whether the link has any text anywhere in its
+    // subtree at all: an <a> wrapping only media (eg. a linked <img>/<svg>)
+    // has none - textContent is always empty for it - and `component.components(...)`
+    // on blur *replaces* the anchor's children outright, so blurring that
+    // always-empty field would silently wipe out the image. Text nested one
+    // (or more) levels deep is safe to surface and edit; only true media-only
+    // links need the text tab hidden.
+    const linkText = el?.textContent?.trim() || '';
+    const isMediaLink = !linkText;
 
     const [href, setHref] = useState(component.getAttributes().href || '');
     const [pageOptions, setPageOptions] = useState([]);
@@ -685,8 +717,47 @@ const LinkField = ({ component }) => {
             <Text strong className={styles.fieldLabel}>
                 {translate.formatMessage(commonMessage.buttonOrLink)}
             </Text>
+            {imageComponent && (
+                <>
+                    {imageSrc && <img src={imageSrc} alt="" className={styles.imagePreview} />}
+                    <Button
+                        size="small"
+                        icon={<PictureOutlined />}
+                        onClick={() => setImagePickerOpen(true)}
+                        className={imageSrc ? styles.rowGapTop : undefined}
+                    >
+                        {translate.formatMessage(commonMessage.changeImage)}
+                    </Button>
+                    <MediaPickerModal
+                        open={imagePickerOpen}
+                        onCancel={() => setImagePickerOpen(false)}
+                        onSelect={(url) => {
+                            applyImageSrc(url);
+                            setImagePickerOpen(false);
+                        }}
+                    />
+                </>
+            )}
+            {/* Always visible regardless of active tab - href is the one
+                thing every link needs, and burying it inside a tab (as it
+                used to be) made it too easy to miss. */}
+            <div className={`${styles.numberField} ${styles.rowGapTop}`}>
+                <Text className={styles.numberFieldLabel}>{translate.formatMessage(commonMessage.linkUrl)}</Text>
+                <AutoComplete
+                    value={href}
+                    options={pageOptions}
+                    onSearch={handleSearch}
+                    onSelect={commitHref}
+                    onChange={setHref}
+                    onBlur={() => commitHref(href)}
+                    notFoundContent={searching ? <Spin size="small" /> : undefined}
+                    placeholder="https://... hoặc chọn 1 trang"
+                    style={{ width: '100%' }}
+                />
+            </div>
             <Tabs
                 size="small"
+                className={styles.rowGapTop}
                 items={[
                     {
                         key: 'button',
@@ -706,45 +777,29 @@ const LinkField = ({ component }) => {
                                     />
                                 </div>
                                 <div className={`${styles.row} ${styles.rowGapTop}`}>
+                                    <LabeledNumberField
+                                        label={translate.formatMessage(commonMessage.borderRadius)}
+                                        value={borderRadius}
+                                        onChange={applyBorderRadius}
+                                    />
+                                    <LabeledNumberField
+                                        label={translate.formatMessage(commonMessage.borderWidth)}
+                                        value={borderWidth}
+                                        onChange={applyBorderWidth}
+                                    />
+                                </div>
+                                <div className={`${styles.row} ${styles.rowGapTop}`}>
                                     <LabeledColorField
                                         label={translate.formatMessage(commonMessage.backgroundColor)}
                                         value={bgColor}
                                         defaultHex="#ffffff"
                                         onChange={applyBgColor}
                                     />
-                                    <LabeledNumberField
-                                        label={translate.formatMessage(commonMessage.borderRadius)}
-                                        value={borderRadius}
-                                        onChange={applyBorderRadius}
-                                    />
-                                </div>
-                                <div className={`${styles.row} ${styles.rowGapTop}`}>
-                                    <LabeledNumberField
-                                        label={translate.formatMessage(commonMessage.borderWidth)}
-                                        value={borderWidth}
-                                        onChange={applyBorderWidth}
-                                    />
                                     <LabeledColorField
                                         label={translate.formatMessage(commonMessage.borderColor)}
                                         value={borderColor}
                                         defaultHex="#000000"
                                         onChange={applyBorderColor}
-                                    />
-                                </div>
-                                <div className={`${styles.numberField} ${styles.rowGapTop}`}>
-                                    <Text className={styles.numberFieldLabel}>
-                                        {translate.formatMessage(commonMessage.linkUrl)}
-                                    </Text>
-                                    <AutoComplete
-                                        value={href}
-                                        options={pageOptions}
-                                        onSearch={handleSearch}
-                                        onSelect={commitHref}
-                                        onChange={setHref}
-                                        onBlur={() => commitHref(href)}
-                                        notFoundContent={searching ? <Spin size="small" /> : undefined}
-                                        placeholder="https://... hoặc chọn 1 trang"
-                                        style={{ width: '100%' }}
                                     />
                                 </div>
                             </>
@@ -756,7 +811,7 @@ const LinkField = ({ component }) => {
                         children: (
                             <>
                                 <Input
-                                    defaultValue={component.getEl()?.textContent?.trim() || ''}
+                                    defaultValue={linkText}
                                     onBlur={(e) => component.components(escapeHtml(e.target.value))}
                                     placeholder={translate.formatMessage(commonMessage.text)}
                                 />
@@ -844,9 +899,14 @@ const LinkField = ({ component }) => {
 // plain int parse is enough - anything non-numeric (eg. 'auto' or '') reads
 // back as an empty field rather than 0, so the input doesn't lie about a size
 // that was never actually set.
+// Reading from the *computed* style (an element with no explicit width/border
+// set yet) returns sub-pixel floats like "173.333px" or "1.48148px" - noisy
+// and meaningless to show as an editable value. Rounding to a whole pixel
+// keeps the field readable; it only affects the initial display, not what a
+// user later types in.
 const parsePx = (value) => {
     const match = /^([\d.]+)px$/.exec(String(value || '').trim());
-    return match ? parseFloat(match[1]) : undefined;
+    return match ? Math.round(parseFloat(match[1])) : undefined;
 };
 
 const ImageField = ({ component }) => {
@@ -963,9 +1023,9 @@ const SyncedTextField = ({ component, tagName }) => {
     return <TextField key={version} component={component} tagName={tagName} />;
 };
 
-const SyncedLinkField = ({ component }) => {
+const SyncedLinkField = ({ component, imageComponent }) => {
     const version = useComponentVersion(component);
-    return <LinkField key={version} component={component} />;
+    return <LinkField key={version} component={component} imageComponent={imageComponent} />;
 };
 
 const SyncedImageField = ({ component }) => {
@@ -1025,7 +1085,13 @@ const SectionEditPanel = ({ editor, section }) => {
                         return <SyncedTextField key={field.key} component={field.component} tagName={field.tagName} />;
                     }
                     if (field.type === 'link') {
-                        return <SyncedLinkField key={field.key} component={field.component} />;
+                        return (
+                            <SyncedLinkField
+                                key={field.key}
+                                component={field.component}
+                                imageComponent={field.imageComponent}
+                            />
+                        );
                     }
                     if (field.type === 'image') {
                         return <SyncedImageField key={field.key} component={field.component} />;

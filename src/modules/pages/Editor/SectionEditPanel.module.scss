@@ -83,6 +83,14 @@
     color: #999;
 }
 
+// `.numberField` is a column flex container, so its default
+// `align-items: stretch` blockifies a ColorPicker trigger and stretches it to
+// the full column width (a long swatch bar) instead of its natural small
+// square size. Pin it back to its own content width.
+.colorPickerTrigger {
+    align-self: flex-start;
+}
+
 .imagePreview {
     width: 100%;
     max-height: 120px;
