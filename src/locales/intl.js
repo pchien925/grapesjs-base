@@ -214,4 +214,12 @@ export const commonMessage = defineMessages({
     loadSectionFailed: 'Không tìm thấy section',
     createSectionSuccess: 'Tạo section thành công',
     editSectionInfo: 'Sửa tên/trạng thái khoá',
+    media: 'Media',
+    mediaManagement: 'Quản lý media',
+    mediaUrl: 'Đường dẫn',
+    uploadMedia: 'Tải lên',
+    uploadMediaSuccess: 'Tải lên media thành công',
+    uploadMediaFailed: 'Tải lên media thất bại',
+    deleteMedia: 'Xoá media',
+    noMedia: 'Chưa có media nào',
 });

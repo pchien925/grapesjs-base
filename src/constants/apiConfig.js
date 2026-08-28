@@ -349,6 +349,23 @@ const apiConfig = {
             headers: baseHeader,
         },
     },
+    mediaLibrary: {
+        getList: {
+            baseURL: `${apiUrl}v1/media-library/list`,
+            method: 'GET',
+            headers: baseHeader,
+        },
+        create: {
+            path: `${apiUrl}v1/media-library/create`,
+            method: 'POST',
+            headers: multipartFormHeader,
+        },
+        delete: {
+            baseURL: `${apiUrl}v1/media-library/delete/:id`,
+            method: 'DELETE',
+            headers: baseHeader,
+        },
+    },
     section: {
         getList: {
             baseURL: `${apiUrl}v1/section/list`,
