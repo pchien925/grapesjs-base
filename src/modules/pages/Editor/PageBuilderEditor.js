@@ -45,7 +45,7 @@ const PageBuilderEditor = ({ pageOptions }) => {
     const [initialHtml, setInitialHtml] = useState(null);
     const [editor, setEditor] = useState(null);
     const [sections, setSections] = useState([]);
-    const [selectedSection, setSelectedSection] = useState(null);
+    const [selectedComponent, setSelectedComponent] = useState(null);
     const [device, setDevice] = useState('desktop');
     const [isPreview, setIsPreview] = useState(false);
 
@@ -68,30 +68,16 @@ const PageBuilderEditor = ({ pageOptions }) => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Selection made through SectionOutline (or a direct click in the canvas)
-    // always resolves up to the nearest top-level section, so SectionEditPanel
-    // shows that section's fields regardless of which of its descendants was
-    // actually clicked.
+    // SectionEditPanel now edits whichever element was actually clicked (and
+    // its own descendants), not the whole top-level section it lives in.
     useEffect(() => {
         if (!editor) {
-            setSelectedSection(null);
+            setSelectedComponent(null);
             return undefined;
         }
 
-        const resolveSection = (component) => {
-            const wrapper = editor.getWrapper();
-            let node = component;
-            while (node && node.parent() && node.parent() !== wrapper) {
-                node = node.parent();
-            }
-            return node && node.parent() === wrapper ? node : null;
-        };
-
-        const handleSelect = (component) => {
-            const section = component ? resolveSection(component) : null;
-            setSelectedSection(section);
-        };
-        const handleDeselect = () => setSelectedSection(null);
+        const handleSelect = (component) => setSelectedComponent(component || null);
+        const handleDeselect = () => setSelectedComponent(null);
 
         editor.on('component:selected', handleSelect);
         editor.on('component:deselected', handleDeselect);
@@ -103,6 +89,20 @@ const PageBuilderEditor = ({ pageOptions }) => {
             editor.off('project:load', handleDeselect);
         };
     }, [editor]);
+
+    // SectionOutline still highlights by top-level section, so resolve the
+    // current selection up to its nearest top-level ancestor just for that.
+    const selectedOutlineId = useMemo(() => {
+        if (!editor || !selectedComponent) {
+            return undefined;
+        }
+        const wrapper = editor.getWrapper();
+        let node = selectedComponent;
+        while (node && node.parent() && node.parent() !== wrapper) {
+            node = node.parent();
+        }
+        return node && node.parent() === wrapper ? node.getId() : undefined;
+    }, [editor, selectedComponent]);
 
     // Toggling preview (or any other layout change) resizes the canvas
     // container via CSS, not a window resize event, so GrapesJS's cached
@@ -372,7 +372,7 @@ const PageBuilderEditor = ({ pageOptions }) => {
                         key="outline"
                         editor={editor}
                         sections={sections}
-                        selectedId={selectedSection?.getId()}
+                        selectedId={selectedOutlineId}
                     />
                 </div>
                 <div ref={canvasContainerRef} style={{ height: '100%', flex: 1, minWidth: 0 }}>
@@ -390,7 +390,7 @@ const PageBuilderEditor = ({ pageOptions }) => {
                     />
                 </div>
                 <div className={`${styles.editPanelWrap} ${isPreview ? styles.panelCollapsed : ''}`}>
-                    <SectionEditPanel key="edit-panel" editor={editor} section={selectedSection} />
+                    <SectionEditPanel key="edit-panel" editor={editor} section={selectedComponent} />
                 </div>
             </div>
         </div>

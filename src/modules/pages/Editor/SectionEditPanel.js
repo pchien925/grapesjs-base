@@ -40,10 +40,12 @@ const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').r
 // (GrapesJS gives text nodes no `tagName`) - that's what "leaf" means below.
 const hasElementChild = (component) => component.components().some((child) => !!child.get('tagName'));
 
-// Walks a section's whole subtree and turns every *leaf* element with real
-// text into a field, splitting at the first nested tag instead of assuming a
-// fixed set of "text tags": a <p> that only wraps a plain string becomes one
-// text field, but a <p> built from two differently-styled <span>s becomes two
+// Walks the selected element's own subtree (starting at the element itself,
+// not just its children - so selecting a leaf like a single <h2> still shows
+// a field for it) and turns every *leaf* element with real text into a
+// field, splitting at the first nested tag instead of assuming a fixed set
+// of "text tags": a <p> that only wraps a plain string becomes one text
+// field, but a <p> built from two differently-styled <span>s becomes two
 // fields (one per span) so each keeps its own color/style instead of being
 // flattened into a single merged run. A stat number in a <div>/<span> is
 // picked up the same way a <h2> would be - tag name only affects the field's
@@ -83,7 +85,9 @@ const collectFields = (section) => {
         }
     };
 
-    section?.components().forEach(visit);
+    if (section) {
+        visit(section);
+    }
 
     return fields;
 };
