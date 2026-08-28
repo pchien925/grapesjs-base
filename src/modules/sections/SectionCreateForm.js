@@ -41,6 +41,7 @@ const SectionCreateForm = (props) => {
                         <BooleanField
                             label={translate.formatMessage(commonMessage.lockSection)}
                             name="isLock"
+                            formItemProps={{ label: ' ' }}
                             style={{ flexDirection: 'row-reverse', justifyContent: 'flex-end' }}
                         />
                     </Col>
