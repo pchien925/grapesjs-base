@@ -69,8 +69,9 @@ const PageBuilderEditor = ({ pageOptions }) => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // SectionEditPanel now edits whichever element was actually clicked (and
-    // its own descendants), not the whole top-level section it lives in.
+    // SectionEditPanel now edits exactly whichever element was actually
+    // clicked - not the whole top-level section it lives in, and not that
+    // element's descendants either.
     useEffect(() => {
         if (!editor) {
             setSelectedComponent(null);

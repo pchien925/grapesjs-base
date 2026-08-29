@@ -46,25 +46,23 @@ const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').r
 // (GrapesJS gives text nodes no `tagName`) - that's what "leaf" means below.
 const hasElementChild = (component) => component.components().some((child) => !!child.get('tagName'));
 
-// Walks the selected element's own subtree (starting at the element itself,
-// not just its children - so selecting a leaf like a single <h2> still shows
-// a field for it) and turns every *leaf* element with real text into a
-// field, splitting at the first nested tag instead of assuming a fixed set
-// of "text tags": a <p> that only wraps a plain string becomes one text
-// field, but a <p> built from two differently-styled <span>s becomes two
-// fields (one per span) so each keeps its own color/style instead of being
-// flattened into a single merged run. A stat number in a <div>/<span> is
-// picked up the same way a <h2> would be - tag name only affects the field's
-// label, never whether it's editable. Icon wrappers (svg, or a tag that's
-// empty because its "icon" is a font glyph/pseudo-element) are skipped since
-// they have no real text to show. This is generic on purpose: it has to work
-// for both the built-in Hero/CTA/3-tính-năng blocks and arbitrary sections
-// authored in SectionBuilderEditor.
-// A link's own subtree is never visited by `visit` below (it always stops at
-// the <a>), so a logo-style `<a><img/></a>` would otherwise have no way to
-// change the picture itself - only the anchor's href/box styling. Finding the
-// first <img> anywhere inside lets LinkField offer an inline "Đổi ảnh"
-// alongside the link fields, instead of silently dropping that capability.
+// Builds field(s) for exactly the component the user selected on the canvas -
+// never its descendants. Each element in a section is independently
+// selectable, so drilling into children here used to mean clicking one card
+// in a 3-card row would dump that card's icon, heading *and* paragraph into
+// the panel all at once; the fix is to look only at what was actually
+// clicked and let the user click the nested element directly to edit it. The
+// one exception is a bare text run sitting right next to element children of
+// the selected component (see the `hasElementChild` branch below) - that run
+// has no DOM element of its own to click on the canvas, so it would
+// otherwise be permanently unreachable.
+// A link's own subtree is still searched below (image/icon inside the <a>),
+// since a button's icon/image is part of that same clickable block, not a
+// separately selectable descendant. Without this, a logo-style
+// `<a><img/></a>` would have no way to change the picture itself - only the
+// anchor's href/box styling. Finding the first <img> anywhere inside lets
+// LinkField offer an inline "Đổi ảnh" alongside the link fields, instead of
+// silently dropping that capability.
 const findFirstImage = (component) => {
     if (component.get('tagName') === 'img') {
         return component;
@@ -180,100 +178,100 @@ const migrateLegacyCssCounter = (component, legacy) => {
     }
 };
 
-const collectFields = (section, editor) => {
+const collectFields = (component, editor) => {
     const fields = [];
 
-    const visit = (component) => {
-        const tagName = component.get('tagName');
+    if (!component) {
+        return fields;
+    }
 
-        if (!tagName) {
-            return;
-        }
+    const tagName = component.get('tagName');
 
-        if (tagName === 'iframe') {
-            fields.push({ key: component.getId(), type: 'iframe', component });
-            return;
-        }
+    if (!tagName) {
+        return fields;
+    }
 
-        if (tagName === 'svg') {
-            fields.push({ key: component.getId(), type: 'icon', component });
-            return;
-        }
+    if (tagName === 'iframe') {
+        fields.push({ key: component.getId(), type: 'iframe', component });
+        return fields;
+    }
 
-        if (MEDIA_TAGS.has(tagName)) {
-            return;
-        }
+    if (tagName === 'svg') {
+        fields.push({ key: component.getId(), type: 'icon', component });
+        return fields;
+    }
 
-        if (tagName === 'img') {
-            fields.push({ key: component.getId(), type: 'image', component });
-            return;
-        }
+    if (MEDIA_TAGS.has(tagName)) {
+        return fields;
+    }
 
-        if (tagName === 'a') {
-            fields.push({
-                key: component.getId(),
-                type: 'link',
-                component,
-                imageComponent: findFirstImage(component),
-                iconComponent: findFirstIcon(component),
-            });
-            return;
-        }
+    if (tagName === 'img') {
+        fields.push({ key: component.getId(), type: 'image', component });
+        return fields;
+    }
 
-        if (hasElementChild(component)) {
-            // A container can mix real element children with bare text runs
-            // sitting right alongside them (eg. a badge's `<span class="dot">`
-            // icon followed by its label text, or a heading's plain "Why
-            // Choose " prefix before a `<span>Us</span>` highlight). GrapesJS
-            // represents each such run as its own child component of type
-            // 'textnode' - which, like any text node, has no `tagName`, no
-            // element of its own to hang color/bold/size on, and (unlike
-            // `component.components(html)`, which every other text field
-            // here uses) setting its `content` attribute directly isn't
-            // picked up by the canvas's own re-render. Promoting it to a
-            // real `<span>` in place - same position, same text - turns it
-            // into an ordinary tagged leaf that flows through the exact same
-            // path as every other field below, so it gets the same working
-            // edit box and style controls instead of a broken/degraded one.
-            // Snapshotting `.models` first (add/remove below mutate the same
-            // collection this loop is walking).
-            [...component.components().models].forEach((child) => {
-                if (child.get('type') !== 'textnode') {
-                    visit(child);
-                    return;
-                }
-                const content = child.get('content') || '';
-                if (!content.trim()) {
-                    return;
-                }
-                const children = component.components();
-                const index = children.indexOf(child);
-                children.remove(child);
-                const wrapper = children.add({ tagName: 'span', content: escapeHtml(content) }, { at: index });
-                fields.push({ key: wrapper.getId(), type: 'text', tagName: 'span', component: wrapper });
-            });
-            return;
-        }
+    if (tagName === 'a') {
+        fields.push({
+            key: component.getId(),
+            type: 'link',
+            component,
+            imageComponent: findFirstImage(component),
+            iconComponent: findFirstIcon(component),
+        });
+        return fields;
+    }
 
-        // A CSS-drawn counter (see the comment above `findLegacyCssCounter`)
-        // has no real text yet, so it has to be migrated *before* the text
-        // check below can find anything - after that one-time rewrite it's
-        // just an ordinary text leaf.
-        let text = component.getEl()?.textContent?.trim();
-        if (!text) {
-            const legacy = findLegacyCssCounter(component, editor);
-            if (legacy) {
-                migrateLegacyCssCounter(component, legacy);
-                text = component.getEl()?.textContent?.trim();
+    if (hasElementChild(component)) {
+        // The selected component mixes real (independently selectable)
+        // element children with bare text runs sitting right alongside them
+        // (eg. a badge's `<span class="dot">` icon followed by its label
+        // text, or a heading's plain "Why Choose " prefix before a
+        // `<span>Us</span>` highlight). GrapesJS represents each such run as
+        // its own child component of type 'textnode' - which, like any text
+        // node, has no `tagName`, no element of its own to click on the
+        // canvas or hang color/bold/size on, and (unlike
+        // `component.components(html)`, which every other text field here
+        // uses) setting its `content` attribute directly isn't picked up by
+        // the canvas's own re-render. Promoting it to a real `<span>` in
+        // place - same position, same text - turns it into an ordinary
+        // tagged leaf that flows through the exact same path as every other
+        // field below, so it gets the same working edit box and style
+        // controls instead of being permanently unreachable. Real element
+        // children are left untouched - the user edits those by selecting
+        // them directly on the canvas, not from this component's panel.
+        // Snapshotting `.models` first (remove/add below mutate the same
+        // collection this loop is walking).
+        [...component.components().models].forEach((child) => {
+            if (child.get('type') !== 'textnode') {
+                return;
             }
-        }
-        if (text) {
-            fields.push({ key: component.getId(), type: 'text', tagName, component });
-        }
-    };
+            const content = child.get('content') || '';
+            if (!content.trim()) {
+                return;
+            }
+            const children = component.components();
+            const index = children.indexOf(child);
+            children.remove(child);
+            const wrapper = children.add({ tagName: 'span', content: escapeHtml(content) }, { at: index });
+            fields.push({ key: wrapper.getId(), type: 'text', tagName: 'span', component: wrapper });
+        });
+        return fields;
+    }
 
-    if (section) {
-        visit(section);
+    // A CSS-drawn counter (see the comment above `findLegacyCssCounter`) has
+    // no real text yet, so it has to be migrated *before* the text check
+    // below can find anything - after that one-time rewrite it's just an
+    // ordinary text leaf.
+    let text = component.getEl()?.textContent?.trim();
+    if (!text) {
+        const legacy = findLegacyCssCounter(component, editor);
+        if (legacy) {
+            migrateLegacyCssCounter(component, legacy);
+            text = component.getEl()?.textContent?.trim();
+        }
+    }
+    if (text) {
+        fields.push({ key: component.getId(), type: 'text', tagName, component });
     }
 
     return fields;
