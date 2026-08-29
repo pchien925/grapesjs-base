@@ -235,6 +235,8 @@ export const commonMessage = defineMessages({
     changeImage: 'Đổi ảnh',
     removeImage: 'Xoá ảnh',
     image: 'Hình ảnh',
+    iframe: 'Khung nhúng (iframe)',
+    iframeTitle: 'Tiêu đề (để phân biệt các khung nhúng)',
     text: 'Văn bản',
     bold: 'In đậm',
     italic: 'In nghiêng',

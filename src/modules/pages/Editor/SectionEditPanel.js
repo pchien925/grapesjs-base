@@ -78,7 +78,16 @@ const collectFields = (section) => {
     const visit = (component) => {
         const tagName = component.get('tagName');
 
-        if (!tagName || MEDIA_TAGS.has(tagName)) {
+        if (!tagName) {
+            return;
+        }
+
+        if (tagName === 'iframe') {
+            fields.push({ key: component.getId(), type: 'iframe', component });
+            return;
+        }
+
+        if (MEDIA_TAGS.has(tagName)) {
             return;
         }
 
@@ -1032,6 +1041,101 @@ const ImageField = ({ component }) => {
     );
 };
 
+// GrapesJS has no built-in trait/style UI for <iframe> (it's listed in
+// MEDIA_TAGS so `collectFields` never descends into it as text), which is why
+// selecting one previously showed no edit controls at all. Width/height/
+// border-radius mirror ImageField; `title` is the HTML title attribute -
+// besides being the standard accessibility label for an iframe, it's also
+// the only way to tell two embedded iframes in the same section apart here,
+// since otherwise every iframe field in the panel looks identical.
+const IframeField = ({ component }) => {
+    const translate = useTranslate();
+    const style = component.getStyle();
+    const el = component.getEl();
+    const [title, setTitle] = useState(component.getAttributes().title || '');
+    const [width, setWidth] = useState(() => parsePx(style.width || (el && getComputedStyleFor(el).width)));
+    const [height, setHeight] = useState(() => parsePx(style.height || (el && getComputedStyleFor(el).height)));
+    const [borderRadius, setBorderRadius] = useState(
+        () => parsePx(style['border-radius'] || (el && getComputedStyleFor(el).borderRadius)),
+    );
+
+    const applyTitle = (value) => {
+        setTitle(value);
+        component.addAttributes({ title: value });
+    };
+
+    const applyWidth = (value) => {
+        setWidth(value);
+        ensureStyleTarget(component);
+        component.addStyle({ width: value || value === 0 ? `${value}px` : '' });
+    };
+
+    const applyHeight = (value) => {
+        setHeight(value);
+        ensureStyleTarget(component);
+        component.addStyle({ height: value || value === 0 ? `${value}px` : '' });
+    };
+
+    const applyBorderRadius = (value) => {
+        setBorderRadius(value);
+        ensureStyleTarget(component);
+        component.addStyle({ 'border-radius': value || value === 0 ? `${value}px` : '' });
+    };
+
+    return (
+        <div className={styles.field}>
+            <Text strong className={styles.fieldLabel}>
+                {translate.formatMessage(commonMessage.iframe)}
+            </Text>
+            <Input
+                defaultValue={title}
+                onBlur={(e) => applyTitle(e.target.value)}
+                placeholder={translate.formatMessage(commonMessage.iframeTitle)}
+            />
+            <div className={`${styles.row} ${styles.rowGapTop}`}>
+                <div className={styles.numberField}>
+                    <Text className={styles.numberFieldLabel}>{translate.formatMessage(commonMessage.width)}</Text>
+                    <InputNumber
+                        size="small"
+                        min={0}
+                        value={width}
+                        onChange={applyWidth}
+                        addonAfter="px"
+                        className={styles.numberInput}
+                        title={translate.formatMessage(commonMessage.width)}
+                    />
+                </div>
+                <div className={styles.numberField}>
+                    <Text className={styles.numberFieldLabel}>{translate.formatMessage(commonMessage.height)}</Text>
+                    <InputNumber
+                        size="small"
+                        min={0}
+                        value={height}
+                        onChange={applyHeight}
+                        addonAfter="px"
+                        className={styles.numberInput}
+                        title={translate.formatMessage(commonMessage.height)}
+                    />
+                </div>
+            </div>
+            <div className={`${styles.row} ${styles.rowGapTop}`}>
+                <div className={styles.numberField}>
+                    <Text className={styles.numberFieldLabel}>{translate.formatMessage(commonMessage.borderRadius)}</Text>
+                    <InputNumber
+                        size="small"
+                        min={0}
+                        value={borderRadius}
+                        onChange={applyBorderRadius}
+                        addonAfter="px"
+                        className={styles.numberInput}
+                        title={translate.formatMessage(commonMessage.borderRadius)}
+                    />
+                </div>
+            </div>
+        </div>
+    );
+};
+
 // Thin wrappers so each field remounts (and re-reads the model) when it
 // changes from outside this panel, while keeping the field components above
 // simple/uncontrolled. `key={version}` is what forces the remount.
@@ -1061,6 +1165,11 @@ const SyncedLinkField = ({ component, imageComponent, allPageOptions, pagesLoadi
 const SyncedImageField = ({ component }) => {
     const version = useComponentVersion(component);
     return <ImageField key={version} component={component} />;
+};
+
+const SyncedIframeField = ({ component }) => {
+    const version = useComponentVersion(component);
+    return <IframeField key={version} component={component} />;
 };
 
 const SectionEditPanel = ({ editor, section }) => {
@@ -1147,6 +1256,9 @@ const SectionEditPanel = ({ editor, section }) => {
                     }
                     if (field.type === 'image') {
                         return <SyncedImageField key={field.key} component={field.component} />;
+                    }
+                    if (field.type === 'iframe') {
+                        return <SyncedIframeField key={field.key} component={field.component} />;
                     }
                     return null;
                 })}
