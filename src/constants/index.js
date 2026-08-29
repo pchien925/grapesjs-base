@@ -186,6 +186,9 @@ export const VILLAGE_KIND = 3;
 export const SYLLABUS_KIND_SESSION = 1;
 export const SYLLABUS_KIND_LECTURE = 2;
 
+export const MEDIA_KIND_IMAGE = 1;
+export const MEDIA_KIND_ICON = 2;
+
 export const DEVICE_TYPE_PI = 1;
 export const DEVICE_TYPE_KITPLAY = 2;
 export const DEVICE_TYPE_ORDER_DISPLAY = 3;

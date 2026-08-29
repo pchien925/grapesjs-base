@@ -235,6 +235,7 @@ export const commonMessage = defineMessages({
     changeImage: 'Đổi ảnh',
     removeImage: 'Xoá ảnh',
     image: 'Hình ảnh',
+    icon: 'Biểu tượng',
     text: 'Văn bản',
     bold: 'In đậm',
     italic: 'In nghiêng',
