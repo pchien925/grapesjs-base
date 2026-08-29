@@ -93,7 +93,37 @@ const collectFields = (section) => {
         }
 
         if (hasElementChild(component)) {
-            component.components().forEach(visit);
+            // A container can mix real element children with bare text runs
+            // sitting right alongside them (eg. a badge's `<span class="dot">`
+            // icon followed by its label text, or a heading's plain "Why
+            // Choose " prefix before a `<span>Us</span>` highlight). GrapesJS
+            // represents each such run as its own child component of type
+            // 'textnode' - which, like any text node, has no `tagName`, no
+            // element of its own to hang color/bold/size on, and (unlike
+            // `component.components(html)`, which every other text field
+            // here uses) setting its `content` attribute directly isn't
+            // picked up by the canvas's own re-render. Promoting it to a
+            // real `<span>` in place - same position, same text - turns it
+            // into an ordinary tagged leaf that flows through the exact same
+            // path as every other field below, so it gets the same working
+            // edit box and style controls instead of a broken/degraded one.
+            // Snapshotting `.models` first (add/remove below mutate the same
+            // collection this loop is walking).
+            [...component.components().models].forEach((child) => {
+                if (child.get('type') !== 'textnode') {
+                    visit(child);
+                    return;
+                }
+                const content = child.get('content') || '';
+                if (!content.trim()) {
+                    return;
+                }
+                const children = component.components();
+                const index = children.indexOf(child);
+                children.remove(child);
+                const wrapper = children.add({ tagName: 'span', content: escapeHtml(content) }, { at: index });
+                fields.push({ key: wrapper.getId(), type: 'text', tagName: 'span', component: wrapper });
+            });
             return;
         }
 
