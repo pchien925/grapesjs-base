@@ -91,7 +91,96 @@ const findFirstIcon = (component) => {
     return found;
 };
 
-const collectFields = (section) => {
+// A "counted" stat (eg. "300K+") authored the standard CSS way (see
+// stats-bar.html) has no real text at all - the number is drawn entirely by
+// a `::before` rule's `content: counter(...)`, fed by a `@keyframes`
+// animation - so there's nothing for the leaf text-field check below to find
+// and no way to select/edit it. A `requestAnimationFrame`-driven smooth
+// count-up was tried here and dropped again (see git history) - GrapesJS's
+// `render()` re-invokes a component's script on every re-render, not just
+// the first mount, and getting a script-driven animation to survive that
+// without racing itself added a lot of machinery for what turned out not to
+// be worth it. What's left is the minimum needed to make the number
+// selectable and editable at all: read the prefix/number/suffix the CSS
+// would have shown once, on first selection, and write it in as the
+// element's *real* text - content: none retires the old `::before` so it
+// can't paint a second, frozen number behind the new one; dropping
+// `animation` from the base rule stops it uselessly animating a custom
+// property nothing reads anymore. From that point on it's just an ordinary
+// text leaf, edited the same way as any other.
+const CSS_COUNTER_CONTENT = /^(?:"([^"]*)"\s*)?counter\(([\w-]+)\)(?:\s*"([^"]*)")?$/;
+const CSS_COUNTER_RESET = /^([\w-]+)\s+var\((--[\w-]+)\)$/;
+
+// Reads the legacy CSS-only pattern's declared `::before` content/
+// counter-reset off the matching CssRule model (not the computed style,
+// which would report `counter(...)` literally rather than resolving it) -
+// matching by `selectorsAdd` text and `el.matches()` instead of walking
+// component classes keeps this independent of whatever naming convention a
+// given import used.
+const findLegacyCssCounter = (component, editor) => {
+    const el = component.getEl();
+    if (!el || !editor) {
+        return null;
+    }
+    const win = el.ownerDocument?.defaultView || window;
+    const contentMatch = CSS_COUNTER_CONTENT.exec(win.getComputedStyle(el, '::before').content.trim());
+    if (!contentMatch) {
+        return null;
+    }
+    const [, prefix = '', counterName, suffix = ''] = contentMatch;
+
+    const rules = editor.Css.getAll();
+    const findBySelector = (test) =>
+        rules.find((r) => {
+            const sel = r.get('selectorsAdd') || '';
+            try {
+                return test(sel) && el.matches(sel.replace(/::?before$/, ''));
+            } catch {
+                return false;
+            }
+        });
+    const beforeRule = findBySelector((sel) => /::?before$/.test(sel));
+    if (!beforeRule) {
+        return null;
+    }
+    const baseRule = findBySelector((sel) => !/::?before$/.test(sel));
+
+    const resetMatch = CSS_COUNTER_RESET.exec((beforeRule.getStyle()['counter-reset'] || '').trim());
+    if (!resetMatch || resetMatch[1] !== counterName) {
+        return null;
+    }
+    const customProp = resetMatch[2];
+
+    const animationName = win.getComputedStyle(el).animationName;
+    if (!animationName || animationName === 'none') {
+        return null;
+    }
+    const toRule = rules.find(
+        (r) => r.get('atRuleType') === 'keyframes' && r.get('mediaText') === animationName && ['to', '100%'].includes(r.get('selectorsAdd')),
+    );
+    const targetValue = toRule && parseFloat(toRule.getStyle()[customProp]);
+    if (!toRule || Number.isNaN(targetValue)) {
+        return null;
+    }
+
+    return { prefix, suffix, targetValue, beforeRule, baseRule };
+};
+
+// One-time: writes the number in as real text (so it becomes an ordinary
+// text leaf from here on - see the leaf branch below) and retires the CSS
+// that used to draw it.
+const migrateLegacyCssCounter = (component, legacy) => {
+    const { prefix, suffix, targetValue, beforeRule, baseRule } = legacy;
+    component.components(escapeHtml(`${prefix}${targetValue}${suffix}`));
+    beforeRule.setStyle({ content: 'none' });
+    if (baseRule) {
+        const style = { ...baseRule.getStyle() };
+        delete style.animation;
+        baseRule.setStyle(style);
+    }
+};
+
+const collectFields = (section, editor) => {
     const fields = [];
 
     const visit = (component) => {
@@ -166,7 +255,18 @@ const collectFields = (section) => {
             return;
         }
 
-        const text = component.getEl()?.textContent?.trim();
+        // A CSS-drawn counter (see the comment above `findLegacyCssCounter`)
+        // has no real text yet, so it has to be migrated *before* the text
+        // check below can find anything - after that one-time rewrite it's
+        // just an ordinary text leaf.
+        let text = component.getEl()?.textContent?.trim();
+        if (!text) {
+            const legacy = findLegacyCssCounter(component, editor);
+            if (legacy) {
+                migrateLegacyCssCounter(component, legacy);
+                text = component.getEl()?.textContent?.trim();
+            }
+        }
         if (text) {
             fields.push({ key: component.getId(), type: 'text', tagName, component });
         }
@@ -1174,8 +1274,8 @@ const IframeField = ({ component }) => {
     );
 };
 
-// Holds the actual icon controls (color/size/library-picker/paste-SVG) with no
-// outer field label or wrapper, so the exact same UI can be dropped either
+// Holds the actual icon controls (color/size/library-picker) with no outer
+// field label or wrapper, so the exact same UI can be dropped either
 // straight into a standalone IconField (own label) or into LinkField's "Icon"
 // tab (the tab's own title already says "Icon", a second label would be
 // redundant).
@@ -1187,13 +1287,7 @@ const IconControls = ({ component }) => {
     const [width, setWidth] = useState(() => parsePx(style.width || (el && getComputedStyleFor(el).width)));
     const [height, setHeight] = useState(() => parsePx(style.height || (el && getComputedStyleFor(el).height)));
     const [pickerOpen, setPickerOpen] = useState(false);
-    // Seeded from the component's own current markup (not an empty string) so the
-    // textarea always shows the icon's actual SVG value - both on first mount and
-    // after picking a new one from the library, since applying a new icon changes
-    // the component's attributes/children, which bumps `useComponentVersion` and
-    // remounts this field (see SyncedIconField below) with a fresh initial value.
-    const [pasteValue, setPasteValue] = useState(() => component.toHTML());
-    const [pasteError, setPasteError] = useState(false);
+    const [svgError, setSvgError] = useState(false);
 
     const applyColor = (hex) => {
         setColor(hex);
@@ -1218,18 +1312,9 @@ const IconControls = ({ component }) => {
             const res = await fetch(url);
             const svgText = await res.text();
             applyCustomSvg(component, svgText);
-            setPasteError(false);
+            setSvgError(false);
         } catch {
-            setPasteError(true);
-        }
-    };
-
-    const applyPaste = () => {
-        if (applyCustomSvg(component, pasteValue)) {
-            setPasteError(false);
-            setPasteValue('');
-        } else {
-            setPasteError(true);
+            setSvgError(true);
         }
     };
 
@@ -1253,21 +1338,11 @@ const IconControls = ({ component }) => {
                     onChange={applyHeight}
                 />
             </div>
-            <TextArea
-                className={styles.rowGapTop}
-                autoSize
-                placeholder={translate.formatMessage(commonMessage.pasteSvgPlaceholder)}
-                value={pasteValue}
-                onChange={(e) => setPasteValue(e.target.value)}
-            />
-            {pasteError && (
+            {svgError && (
                 <Text type="danger" className={styles.rowGapTop}>
                     {translate.formatMessage(commonMessage.invalidSvg)}
                 </Text>
             )}
-            <Button block size="small" className={styles.rowGapTop} onClick={applyPaste} disabled={!pasteValue.trim()}>
-                {translate.formatMessage(commonMessage.applySvg)}
-            </Button>
             <MediaPickerModal
                 open={pickerOpen}
                 kind={MEDIA_KIND_ICON}
@@ -1347,7 +1422,7 @@ const SyncedIconControls = ({ component }) => {
 
 const SectionEditPanel = ({ editor, section }) => {
     const translate = useTranslate();
-    const fields = useMemo(() => collectFields(section), [section]);
+    const fields = useMemo(() => collectFields(section, editor), [section, editor]);
 
     // Fetched once when the panel first mounts (it stays mounted for the
     // whole editor session - see the stable `key="edit-panel"` in
