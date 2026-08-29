@@ -180,103 +180,72 @@ const migrateLegacyCssCounter = (component, legacy) => {
     }
 };
 
+// Only looks at the selected component itself - it never descends into
+// children anymore. Selecting a block focuses editing on that block alone:
+// a container just gets the generic basic controls (see the 'block' type
+// below), not a field for every nested text/image/button. A button/link
+// keeps its own multi-tab UI (Button/Text/Icon) since that's read straight
+// off the `<a>` itself, not assembled by walking its descendants.
 const collectFields = (section, editor) => {
-    const fields = [];
-
-    const visit = (component) => {
-        const tagName = component.get('tagName');
-
-        if (!tagName) {
-            return;
-        }
-
-        if (tagName === 'iframe') {
-            fields.push({ key: component.getId(), type: 'iframe', component });
-            return;
-        }
-
-        if (tagName === 'svg') {
-            fields.push({ key: component.getId(), type: 'icon', component });
-            return;
-        }
-
-        if (MEDIA_TAGS.has(tagName)) {
-            return;
-        }
-
-        if (tagName === 'img') {
-            fields.push({ key: component.getId(), type: 'image', component });
-            return;
-        }
-
-        if (tagName === 'a') {
-            fields.push({
-                key: component.getId(),
-                type: 'link',
-                component,
-                imageComponent: findFirstImage(component),
-                iconComponent: findFirstIcon(component),
-            });
-            return;
-        }
-
-        if (hasElementChild(component)) {
-            // A container can mix real element children with bare text runs
-            // sitting right alongside them (eg. a badge's `<span class="dot">`
-            // icon followed by its label text, or a heading's plain "Why
-            // Choose " prefix before a `<span>Us</span>` highlight). GrapesJS
-            // represents each such run as its own child component of type
-            // 'textnode' - which, like any text node, has no `tagName`, no
-            // element of its own to hang color/bold/size on, and (unlike
-            // `component.components(html)`, which every other text field
-            // here uses) setting its `content` attribute directly isn't
-            // picked up by the canvas's own re-render. Promoting it to a
-            // real `<span>` in place - same position, same text - turns it
-            // into an ordinary tagged leaf that flows through the exact same
-            // path as every other field below, so it gets the same working
-            // edit box and style controls instead of a broken/degraded one.
-            // Snapshotting `.models` first (add/remove below mutate the same
-            // collection this loop is walking).
-            [...component.components().models].forEach((child) => {
-                if (child.get('type') !== 'textnode') {
-                    visit(child);
-                    return;
-                }
-                const content = child.get('content') || '';
-                if (!content.trim()) {
-                    return;
-                }
-                const children = component.components();
-                const index = children.indexOf(child);
-                children.remove(child);
-                const wrapper = children.add({ tagName: 'span', content: escapeHtml(content) }, { at: index });
-                fields.push({ key: wrapper.getId(), type: 'text', tagName: 'span', component: wrapper });
-            });
-            return;
-        }
-
-        // A CSS-drawn counter (see the comment above `findLegacyCssCounter`)
-        // has no real text yet, so it has to be migrated *before* the text
-        // check below can find anything - after that one-time rewrite it's
-        // just an ordinary text leaf.
-        let text = component.getEl()?.textContent?.trim();
-        if (!text) {
-            const legacy = findLegacyCssCounter(component, editor);
-            if (legacy) {
-                migrateLegacyCssCounter(component, legacy);
-                text = component.getEl()?.textContent?.trim();
-            }
-        }
-        if (text) {
-            fields.push({ key: component.getId(), type: 'text', tagName, component });
-        }
-    };
-
-    if (section) {
-        visit(section);
+    if (!section) {
+        return [];
     }
 
-    return fields;
+    const tagName = section.get('tagName');
+
+    if (!tagName) {
+        return [];
+    }
+
+    if (tagName === 'iframe') {
+        return [{ key: section.getId(), type: 'iframe', component: section }];
+    }
+
+    if (tagName === 'svg') {
+        return [{ key: section.getId(), type: 'icon', component: section }];
+    }
+
+    if (MEDIA_TAGS.has(tagName)) {
+        return [];
+    }
+
+    if (tagName === 'img') {
+        return [{ key: section.getId(), type: 'image', component: section }];
+    }
+
+    if (tagName === 'a') {
+        return [
+            {
+                key: section.getId(),
+                type: 'link',
+                component: section,
+                imageComponent: findFirstImage(section),
+                iconComponent: findFirstIcon(section),
+            },
+        ];
+    }
+
+    if (hasElementChild(section)) {
+        return [{ key: section.getId(), type: 'block', component: section }];
+    }
+
+    // A CSS-drawn counter (see the comment above `findLegacyCssCounter`)
+    // has no real text yet, so it has to be migrated *before* the text
+    // check below can find anything - after that one-time rewrite it's
+    // just an ordinary text leaf.
+    let text = section.getEl()?.textContent?.trim();
+    if (!text) {
+        const legacy = findLegacyCssCounter(section, editor);
+        if (legacy) {
+            migrateLegacyCssCounter(section, legacy);
+            text = section.getEl()?.textContent?.trim();
+        }
+    }
+    if (text) {
+        return [{ key: section.getId(), type: 'text', tagName, component: section }];
+    }
+
+    return [];
 };
 
 // The canvas renders inside an iframe, so an element from `component.getEl()`
@@ -664,6 +633,86 @@ const TextField = ({ component, tagName }) => {
                     className={styles.fontWeightSelect}
                     title={translate.formatMessage(commonMessage.fontWeight)}
                 />
+            </div>
+        </div>
+    );
+};
+
+// Many of the page builder's row-style containers (see `pb-row` in
+// templates.js) lay their children out with `display:flex`/`grid`, not as
+// inline content - `text-align` only ever moves inline/inline-block content,
+// so it silently does nothing to eg. a flex row of stat cards. The
+// horizontal counterpart there is `justify-content`. Rather than sniffing
+// the container's own `display` (unreliable - it can come from a class rule
+// this component's own `getStyle()`/computed style don't cleanly separate
+// from layout the browser derives some other way), both properties are just
+// always written together: whichever one the container's actual layout mode
+// doesn't use has no effect at all, so this covers plain block, flex and
+// grid containers alike with a single control.
+const JUSTIFY_CONTENT_BY_ALIGN = { left: 'flex-start', center: 'center', right: 'flex-end' };
+const ALIGN_BY_JUSTIFY_CONTENT = {
+    'flex-start': 'left',
+    start: 'left',
+    left: 'left',
+    center: 'center',
+    'flex-end': 'right',
+    end: 'right',
+    right: 'right',
+};
+
+// Shown for any selected container (a block with real element children) -
+// only basic, block-level controls, not a breakdown of its nested content.
+// To edit a specific piece inside (a heading, a button, an image, ...) the
+// user selects that element directly on the canvas instead.
+const BlockField = ({ component }) => {
+    const translate = useTranslate();
+    const style = component.getStyle();
+    const el = component.getEl();
+
+    const [align, setAlign] = useState(() => {
+        const ownJustify = style['justify-content'];
+        const computedJustify = ownJustify || (el && getComputedStyleFor(el).justifyContent);
+        if (computedJustify && ALIGN_BY_JUSTIFY_CONTENT[computedJustify]) {
+            return ALIGN_BY_JUSTIFY_CONTENT[computedJustify];
+        }
+        const ownAlign = style['text-align'];
+        if (ownAlign) {
+            return ownAlign;
+        }
+        return el ? getComputedStyleFor(el).textAlign : 'left';
+    });
+    const [color, setColor] = useState(() => readComputedColor(component, 'color'));
+
+    const applyAlign = (value) => {
+        setAlign(value);
+        ensureStyleTarget(component);
+        component.addStyle({ 'text-align': value, 'justify-content': JUSTIFY_CONTENT_BY_ALIGN[value] });
+    };
+
+    const applyColor = (hex) => {
+        setColor(hex);
+        ensureStyleTarget(component);
+        component.addStyle({ color: hex });
+    };
+
+    return (
+        <div className={styles.field}>
+            <Text strong className={styles.fieldLabel}>
+                {translate.formatMessage(commonMessage.blockStyle)}
+            </Text>
+            <div className={styles.row}>
+                <ColorPicker value={color || '#000000'} onChangeComplete={(c) => applyColor(c.toHexString())} />
+                <Radio.Group size="small" value={align} onChange={(e) => applyAlign(e.target.value)}>
+                    <Radio.Button value="left">
+                        <AlignLeftOutlined />
+                    </Radio.Button>
+                    <Radio.Button value="center">
+                        <AlignCenterOutlined />
+                    </Radio.Button>
+                    <Radio.Button value="right">
+                        <AlignRightOutlined />
+                    </Radio.Button>
+                </Radio.Group>
             </div>
         </div>
     );
@@ -1378,6 +1427,11 @@ const SyncedBackgroundField = ({ section }) => {
     return <BackgroundField key={version} section={section} />;
 };
 
+const SyncedBlockField = ({ component }) => {
+    const version = useComponentVersion(component);
+    return <BlockField key={version} component={component} />;
+};
+
 const SyncedTextField = ({ component, tagName }) => {
     const version = useComponentVersion(component);
     return <TextField key={version} component={component} tagName={tagName} />;
@@ -1511,6 +1565,9 @@ const SectionEditPanel = ({ editor, section }) => {
                     }
                     if (field.type === 'icon') {
                         return <SyncedIconField key={field.key} component={field.component} />;
+                    }
+                    if (field.type === 'block') {
+                        return <SyncedBlockField key={field.key} component={field.component} />;
                     }
                     return null;
                 })}
