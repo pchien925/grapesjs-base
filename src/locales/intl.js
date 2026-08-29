@@ -235,6 +235,8 @@ export const commonMessage = defineMessages({
     changeImage: 'Đổi ảnh',
     removeImage: 'Xoá ảnh',
     image: 'Hình ảnh',
+    iframe: 'Khung nhúng (iframe)',
+    iframeTitle: 'Tiêu đề (để phân biệt các khung nhúng)',
     icon: 'Biểu tượng',
     changeIcon: 'Đổi biểu tượng',
     pasteSvgPlaceholder: 'Hoặc dán mã <svg>...</svg> rồi bấm Áp dụng',
