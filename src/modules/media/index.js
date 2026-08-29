@@ -59,7 +59,7 @@ const MediaListPage = () => {
                     <Flex justify="space-between" align="center" wrap="wrap" gap={12} style={{ marginBottom: 16 }}>
                         <div></div>
                         <Upload
-                            accept="image/*"
+                            accept="image/*,.svg"
                             name="file"
                             multiple
                             customRequest={onUploadFile}
