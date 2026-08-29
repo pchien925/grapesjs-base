@@ -13,8 +13,8 @@ import apiConfig from '@constants/apiConfig';
 import useFetch from '@hooks/useFetch';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
-import { AutoComplete, Button, ColorPicker, Empty, Input, InputNumber, Radio, Select, Spin, Tabs, Typography } from 'antd';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, ColorPicker, Empty, Input, InputNumber, Radio, Select, Spin, Tabs, Typography } from 'antd';
+import React, { useEffect, useMemo, useState } from 'react';
 import styles from './SectionEditPanel.module.scss';
 
 const { Text } = Typography;
@@ -500,7 +500,7 @@ const TextField = ({ component, tagName }) => {
 };
 
 // Maps a page/auto-complete result row (same {id, name, slug, ...} shape the
-// page list table uses) to an AutoComplete option. The option value is the
+// page list table uses) to a Select option. The option value is the
 // slug-based path so picking a page writes a ready-to-use internal href,
 // while the label keeps the page name visible for disambiguation.
 const mapPageOptions = (items) =>
@@ -531,7 +531,7 @@ const LabeledColorField = ({ label, value, defaultHex, onChange }) => (
     </div>
 );
 
-const LinkField = ({ component, imageComponent }) => {
+const LinkField = ({ component, imageComponent, allPageOptions, pagesLoading }) => {
     const translate = useTranslate();
     const style = component.getStyle();
     const el = component.getEl();
@@ -558,10 +558,7 @@ const LinkField = ({ component, imageComponent }) => {
     const isMediaLink = !linkText;
 
     const [href, setHref] = useState(component.getAttributes().href || '');
-    const [pageOptions, setPageOptions] = useState([]);
-    const [searching, setSearching] = useState(false);
-    const searchTimeoutRef = useRef(null);
-    const { execute: executeSearchPages } = useFetch(apiConfig.page.autoComplete, { immediate: false });
+    const [searchText, setSearchText] = useState(href);
 
     const [width, setWidth] = useState(() => parsePx(style.width || (el && getComputedStyleFor(el).width)));
     const [height, setHeight] = useState(() => parsePx(style.height || (el && getComputedStyleFor(el).height)));
@@ -603,33 +600,25 @@ const LinkField = ({ component, imageComponent }) => {
         () => parseFontSize(style['font-size'] || (el && getComputedStyleFor(el).fontSize)).unit,
     );
 
-    // Free-text still works (external URLs, #anchors, mailto:...) - this only
-    // *suggests* internal pages as the user types, it never forces a choice.
-    const searchPages = (keyword) => {
-        setSearching(true);
-        executeSearchPages({
-            params: { name: keyword, size: 20, page: 0 },
-            onCompleted: (response) => {
-                setPageOptions(mapPageOptions(response?.data?.content));
-                setSearching(false);
-            },
-            onError: () => setSearching(false),
-        });
-    };
-
-    useEffect(() => {
-        searchPages('');
-        return () => clearTimeout(searchTimeoutRef.current);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    const handleSearch = (keyword) => {
-        clearTimeout(searchTimeoutRef.current);
-        searchTimeoutRef.current = setTimeout(() => searchPages(keyword), 300);
-    };
+    // The full page list (size=1000) is fetched once by SectionEditPanel when
+    // the editor first opens and handed down here as `allPageOptions`, so
+    // this field just searches it in the frontend (via Select's own
+    // `filterOption`) instead of round-tripping to the API on each keystroke.
+    // Free-text values (external URLs, #anchors, mailto:...) still need to
+    // work - Select only lets you pick from `options`, so whatever doesn't
+    // match an existing page is injected as a one-off "create" option ahead
+    // of the real list, letting the typed text itself be selected/committed.
+    const selectOptions = useMemo(() => {
+        const trimmed = searchText.trim();
+        if (trimmed && !allPageOptions.some((opt) => opt.value === trimmed)) {
+            return [{ value: trimmed, label: trimmed }, ...allPageOptions];
+        }
+        return allPageOptions;
+    }, [searchText, allPageOptions]);
 
     const commitHref = (value) => {
         setHref(value);
+        setSearchText(value);
         component.addAttributes({ href: value });
     };
 
@@ -743,14 +732,17 @@ const LinkField = ({ component, imageComponent }) => {
                 used to be) made it too easy to miss. */}
             <div className={`${styles.numberField} ${styles.rowGapTop}`}>
                 <Text className={styles.numberFieldLabel}>{translate.formatMessage(commonMessage.linkUrl)}</Text>
-                <AutoComplete
-                    value={href}
-                    options={pageOptions}
-                    onSearch={handleSearch}
-                    onSelect={commitHref}
-                    onChange={setHref}
-                    onBlur={() => commitHref(href)}
-                    notFoundContent={searching ? <Spin size="small" /> : undefined}
+                <Select
+                    showSearch
+                    allowClear
+                    value={href || undefined}
+                    searchValue={searchText}
+                    options={selectOptions}
+                    filterOption={(input, option) => (option?.label ?? '').toLowerCase().includes(input.trim().toLowerCase())}
+                    onSearch={setSearchText}
+                    onChange={(value) => commitHref(value || '')}
+                    onBlur={() => commitHref(searchText.trim())}
+                    notFoundContent={pagesLoading ? <Spin size="small" /> : undefined}
                     placeholder="https://... hoặc chọn 1 trang"
                     style={{ width: '100%' }}
                 />
@@ -1023,9 +1015,17 @@ const SyncedTextField = ({ component, tagName }) => {
     return <TextField key={version} component={component} tagName={tagName} />;
 };
 
-const SyncedLinkField = ({ component, imageComponent }) => {
+const SyncedLinkField = ({ component, imageComponent, allPageOptions, pagesLoading }) => {
     const version = useComponentVersion(component);
-    return <LinkField key={version} component={component} imageComponent={imageComponent} />;
+    return (
+        <LinkField
+            key={version}
+            component={component}
+            imageComponent={imageComponent}
+            allPageOptions={allPageOptions}
+            pagesLoading={pagesLoading}
+        />
+    );
 };
 
 const SyncedImageField = ({ component }) => {
@@ -1036,6 +1036,26 @@ const SyncedImageField = ({ component }) => {
 const SectionEditPanel = ({ editor, section }) => {
     const translate = useTranslate();
     const fields = useMemo(() => collectFields(section), [section]);
+
+    // Fetched once when the panel first mounts (it stays mounted for the
+    // whole editor session - see the stable `key="edit-panel"` in
+    // PageBuilderEditor) and handed down to every link field below, instead
+    // of each one re-fetching the full page list on its own.
+    const [allPageOptions, setAllPageOptions] = useState([]);
+    const [pagesLoading, setPagesLoading] = useState(true);
+    const { execute: executeSearchPages } = useFetch(apiConfig.page.autoComplete, { immediate: false });
+
+    useEffect(() => {
+        executeSearchPages({
+            params: { size: 1000, page: 0 },
+            onCompleted: (response) => {
+                setAllPageOptions(mapPageOptions(response?.data?.content));
+                setPagesLoading(false);
+            },
+            onError: () => setPagesLoading(false),
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     if (!editor || !section) {
         return (
@@ -1090,6 +1110,8 @@ const SectionEditPanel = ({ editor, section }) => {
                                 key={field.key}
                                 component={field.component}
                                 imageComponent={field.imageComponent}
+                                allPageOptions={allPageOptions}
+                                pagesLoading={pagesLoading}
                             />
                         );
                     }
