@@ -21,8 +21,8 @@ const buildMediaUrl = (url) => {
 const MEDIA_PAGE_SIZE = 27;
 
 const mediaKindOptions = [
-    { value: MEDIA_KIND_IMAGE, label: commonMessage.image },
-    { value: MEDIA_KIND_ICON, label: commonMessage.icon },
+    { value: MEDIA_KIND_IMAGE, label: commonMessage.image, accept: 'image/*' },
+    { value: MEDIA_KIND_ICON, label: commonMessage.icon, accept: '.svg,image/svg+xml' },
 ];
 
 const MediaListPage = () => {
@@ -47,6 +47,7 @@ const MediaListPage = () => {
     });
 
     const activeKind = Number(queryFilter.kind) || MEDIA_KIND_IMAGE;
+    const activeKindOption = mediaKindOptions.find((option) => option.value === activeKind);
 
     const onUploadFile = ({ file, onSuccess, onError }) => {
         executeCreate({
@@ -82,7 +83,7 @@ const MediaListPage = () => {
                             ))}
                         </Flex>
                         <Upload
-                            accept={activeKind === MEDIA_KIND_ICON ? '.svg,image/svg+xml' : 'image/*'}
+                            accept={activeKindOption.accept}
                             name="file"
                             multiple
                             customRequest={onUploadFile}
