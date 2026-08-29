@@ -13,6 +13,8 @@ import { Button, Empty, Modal, Tag } from 'antd';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
+const DEFAULT_PAGE_STATUS_FILTER = 'false';
+
 const PageListPage = ({ pageOptions }) => {
     const translate = useTranslate();
     const navigate = useNavigate();
@@ -29,6 +31,15 @@ const PageListPage = ({ pageOptions }) => {
         },
         override: (funcs) => {
             funcs.getItemDetailLink = (dataRow) => `/pages/${dataRow.id}/editor`;
+
+            funcs.getList = () => {
+                const filter = { ...queryFilter };
+                if (filter.isDraft === undefined) {
+                    filter.isDraft = DEFAULT_PAGE_STATUS_FILTER;
+                }
+                const params = mixinFuncs.prepareGetListParams(filter);
+                mixinFuncs.handleFetchList({ ...params });
+            };
 
             funcs.handleCreateDraft = (id) => {
                 executeCreateDraft({
@@ -177,7 +188,10 @@ const PageListPage = ({ pageOptions }) => {
     return (
         <PageWrapper routes={pageOptions.renderBreadcrumbs(commonMessage, translate)}>
             <ListPage
-                searchForm={mixinFuncs.renderSearchForm({ fields: searchFields, initialValues: queryFilter })}
+                searchForm={mixinFuncs.renderSearchForm({
+                    fields: searchFields,
+                    initialValues: { isDraft: DEFAULT_PAGE_STATUS_FILTER, ...queryFilter },
+                })}
                 actionBar={mixinFuncs.renderActionBar()}
                 baseTable={
                     <BaseTable
