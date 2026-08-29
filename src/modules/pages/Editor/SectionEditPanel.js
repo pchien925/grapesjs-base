@@ -9,12 +9,14 @@ import {
 } from '@ant-design/icons';
 import MediaPickerModal from '@components/ImagePickerModal/MediaPickerModal';
 import { BaseTooltip } from '@itz/react-cms-element';
+import { MEDIA_KIND_ICON, MEDIA_KIND_IMAGE } from '@constants';
 import apiConfig from '@constants/apiConfig';
 import useFetch from '@hooks/useFetch';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
 import { Button, ColorPicker, Empty, Input, InputNumber, Radio, Select, Spin, Tabs, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
+import { applyCustomSvg } from './icons';
 import styles from './SectionEditPanel.module.scss';
 
 const { Text } = Typography;
@@ -34,6 +36,8 @@ const TAG_LABEL_KEYS = {
 
 // Tags that are media, not text - never turned into a text field, and never
 // descended into (an icon's inner <path> elements aren't "content" to edit).
+// 'svg' is handled separately below (as its own 'icon' field) before this
+// set is consulted, so it never actually reaches this check.
 const MEDIA_TAGS = new Set(['svg', 'video', 'iframe']);
 
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -72,11 +76,31 @@ const findFirstImage = (component) => {
     return found;
 };
 
+// Same idea as `findFirstImage` above, but for a nested <svg> - lets a button
+// like `<a><span>Mua ngay</span><svg>...</svg></a>` offer an "Icon" tab to
+// edit the arrow/leading icon that's part of the button, alongside its
+// existing Button/Text tabs.
+const findFirstIcon = (component) => {
+    if (component.get('tagName') === 'svg') {
+        return component;
+    }
+    let found = null;
+    component.components().forEach((child) => {
+        found = found || findFirstIcon(child);
+    });
+    return found;
+};
+
 const collectFields = (section) => {
     const fields = [];
 
     const visit = (component) => {
         const tagName = component.get('tagName');
+
+        if (tagName === 'svg') {
+            fields.push({ key: component.getId(), type: 'icon', component });
+            return;
+        }
 
         if (!tagName || MEDIA_TAGS.has(tagName)) {
             return;
@@ -88,7 +112,13 @@ const collectFields = (section) => {
         }
 
         if (tagName === 'a') {
-            fields.push({ key: component.getId(), type: 'link', component, imageComponent: findFirstImage(component) });
+            fields.push({
+                key: component.getId(),
+                type: 'link',
+                component,
+                imageComponent: findFirstImage(component),
+                iconComponent: findFirstIcon(component),
+            });
             return;
         }
 
@@ -314,6 +344,7 @@ const BackgroundField = ({ section: rawSection }) => {
             </div>
             <MediaPickerModal
                 open={pickerOpen}
+                kind={MEDIA_KIND_IMAGE}
                 onCancel={() => setPickerOpen(false)}
                 onSelect={(url) => {
                     applyImage(url);
@@ -561,7 +592,7 @@ const LabeledColorField = ({ label, value, defaultHex, onChange }) => (
     </div>
 );
 
-const LinkField = ({ component, imageComponent, allPageOptions, pagesLoading }) => {
+const LinkField = ({ component, imageComponent, iconComponent, allPageOptions, pagesLoading }) => {
     const translate = useTranslate();
     const style = component.getStyle();
     const el = component.getEl();
@@ -749,6 +780,7 @@ const LinkField = ({ component, imageComponent, allPageOptions, pagesLoading }) 
                     </Button>
                     <MediaPickerModal
                         open={imagePickerOpen}
+                        kind={MEDIA_KIND_IMAGE}
                         onCancel={() => setImagePickerOpen(false)}
                         onSelect={(url) => {
                             applyImageSrc(url);
@@ -831,7 +863,7 @@ const LinkField = ({ component, imageComponent, allPageOptions, pagesLoading }) 
                         key: 'text',
                         label: translate.formatMessage(commonMessage.text),
                         children: (
-                            <>
+                            <div className={styles.tabStack}>
                                 <Input
                                     defaultValue={linkText}
                                     onBlur={(e) => component.components(escapeHtml(e.target.value))}
@@ -908,8 +940,13 @@ const LinkField = ({ component, imageComponent, allPageOptions, pagesLoading }) 
                                         title={translate.formatMessage(commonMessage.fontWeight)}
                                     />
                                 </div>
-                            </>
+                            </div>
                         ),
+                    },
+                    !!iconComponent && {
+                        key: 'icon',
+                        label: translate.formatMessage(commonMessage.icon),
+                        children: <SyncedIconControls component={iconComponent} />,
                     },
                 ].filter(Boolean)}
             />
@@ -1022,12 +1059,134 @@ const ImageField = ({ component }) => {
             </div>
             <MediaPickerModal
                 open={pickerOpen}
+                kind={MEDIA_KIND_IMAGE}
                 onCancel={() => setPickerOpen(false)}
                 onSelect={(url) => {
                     applySrc(url);
                     setPickerOpen(false);
                 }}
             />
+        </div>
+    );
+};
+
+// Holds the actual icon controls (color/size/library-picker/paste-SVG) with no
+// outer field label or wrapper, so the exact same UI can be dropped either
+// straight into a standalone IconField (own label) or into LinkField's "Icon"
+// tab (the tab's own title already says "Icon", a second label would be
+// redundant).
+const IconControls = ({ component }) => {
+    const translate = useTranslate();
+    const style = component.getStyle();
+    const el = component.getEl();
+    const [color, setColor] = useState(() => readComputedColor(component, 'color'));
+    const [width, setWidth] = useState(() => parsePx(style.width || (el && getComputedStyleFor(el).width)));
+    const [height, setHeight] = useState(() => parsePx(style.height || (el && getComputedStyleFor(el).height)));
+    const [pickerOpen, setPickerOpen] = useState(false);
+    // Seeded from the component's own current markup (not an empty string) so the
+    // textarea always shows the icon's actual SVG value - both on first mount and
+    // after picking a new one from the library, since applying a new icon changes
+    // the component's attributes/children, which bumps `useComponentVersion` and
+    // remounts this field (see SyncedIconField below) with a fresh initial value.
+    const [pasteValue, setPasteValue] = useState(() => component.toHTML());
+    const [pasteError, setPasteError] = useState(false);
+
+    const applyColor = (hex) => {
+        setColor(hex);
+        ensureStyleTarget(component);
+        component.addStyle({ color: hex });
+    };
+
+    const applyWidth = (value) => {
+        setWidth(value);
+        ensureStyleTarget(component);
+        component.addStyle({ width: value || value === 0 ? `${value}px` : '' });
+    };
+
+    const applyHeight = (value) => {
+        setHeight(value);
+        ensureStyleTarget(component);
+        component.addStyle({ height: value || value === 0 ? `${value}px` : '' });
+    };
+
+    const applySvgUrl = async (url) => {
+        try {
+            const res = await fetch(url);
+            const svgText = await res.text();
+            applyCustomSvg(component, svgText);
+            setPasteError(false);
+        } catch {
+            setPasteError(true);
+        }
+    };
+
+    const applyPaste = () => {
+        if (applyCustomSvg(component, pasteValue)) {
+            setPasteError(false);
+            setPasteValue('');
+        } else {
+            setPasteError(true);
+        }
+    };
+
+    return (
+        <div className={styles.tabStack}>
+            <div className={styles.row}>
+                <ColorPicker value={color || '#1677ff'} onChangeComplete={(c) => applyColor(c.toHexString())} />
+                <Button size="small" icon={<PictureOutlined />} onClick={() => setPickerOpen(true)}>
+                    {translate.formatMessage(commonMessage.changeIcon)}
+                </Button>
+            </div>
+            <div className={`${styles.row} ${styles.rowGapTop}`}>
+                <LabeledNumberField
+                    label={translate.formatMessage(commonMessage.width)}
+                    value={width}
+                    onChange={applyWidth}
+                />
+                <LabeledNumberField
+                    label={translate.formatMessage(commonMessage.height)}
+                    value={height}
+                    onChange={applyHeight}
+                />
+            </div>
+            <TextArea
+                className={styles.rowGapTop}
+                autoSize
+                placeholder={translate.formatMessage(commonMessage.pasteSvgPlaceholder)}
+                value={pasteValue}
+                onChange={(e) => setPasteValue(e.target.value)}
+            />
+            {pasteError && (
+                <Text type="danger" className={styles.rowGapTop}>
+                    {translate.formatMessage(commonMessage.invalidSvg)}
+                </Text>
+            )}
+            <Button block size="small" className={styles.rowGapTop} onClick={applyPaste} disabled={!pasteValue.trim()}>
+                {translate.formatMessage(commonMessage.applySvg)}
+            </Button>
+            <MediaPickerModal
+                open={pickerOpen}
+                kind={MEDIA_KIND_ICON}
+                accept=".svg,image/svg+xml"
+                title={translate.formatMessage(commonMessage.icon)}
+                onCancel={() => setPickerOpen(false)}
+                onSelect={(url) => {
+                    applySvgUrl(url);
+                    setPickerOpen(false);
+                }}
+            />
+        </div>
+    );
+};
+
+const IconField = ({ component }) => {
+    const translate = useTranslate();
+    return (
+        <div className={styles.field}>
+            <Text strong className={styles.fieldLabel}>
+                {translate.formatMessage(commonMessage.icon)}
+            </Text>
+            <IconControls component={component} />
         </div>
     );
 };
@@ -1045,13 +1204,14 @@ const SyncedTextField = ({ component, tagName }) => {
     return <TextField key={version} component={component} tagName={tagName} />;
 };
 
-const SyncedLinkField = ({ component, imageComponent, allPageOptions, pagesLoading }) => {
+const SyncedLinkField = ({ component, imageComponent, iconComponent, allPageOptions, pagesLoading }) => {
     const version = useComponentVersion(component);
     return (
         <LinkField
             key={version}
             component={component}
             imageComponent={imageComponent}
+            iconComponent={iconComponent}
             allPageOptions={allPageOptions}
             pagesLoading={pagesLoading}
         />
@@ -1061,6 +1221,19 @@ const SyncedLinkField = ({ component, imageComponent, allPageOptions, pagesLoadi
 const SyncedImageField = ({ component }) => {
     const version = useComponentVersion(component);
     return <ImageField key={version} component={component} />;
+};
+
+const SyncedIconField = ({ component }) => {
+    const version = useComponentVersion(component);
+    return <IconField key={version} component={component} />;
+};
+
+// Same remount-on-external-change wrapper as SyncedIconField, but for
+// IconControls (used inside LinkField's "Icon" tab, which supplies its own
+// label so it doesn't need IconField's wrapping header).
+const SyncedIconControls = ({ component }) => {
+    const version = useComponentVersion(component);
+    return <IconControls key={version} component={component} />;
 };
 
 const SectionEditPanel = ({ editor, section }) => {
@@ -1140,6 +1313,7 @@ const SectionEditPanel = ({ editor, section }) => {
                                 key={field.key}
                                 component={field.component}
                                 imageComponent={field.imageComponent}
+                                iconComponent={field.iconComponent}
                                 allPageOptions={allPageOptions}
                                 pagesLoading={pagesLoading}
                             />
@@ -1147,6 +1321,9 @@ const SectionEditPanel = ({ editor, section }) => {
                     }
                     if (field.type === 'image') {
                         return <SyncedImageField key={field.key} component={field.component} />;
+                    }
+                    if (field.type === 'icon') {
+                        return <SyncedIconField key={field.key} component={field.component} />;
                     }
                     return null;
                 })}

@@ -35,6 +35,16 @@
     border: 1px solid #e5e5e5;
 }
 
+// A Tabs pane's own content isn't a flex column, so it gives its children no
+// gap of its own (unlike `.field` above) - content meant to sit inside a tab
+// wraps itself in this instead, so its spacing looks the same regardless of
+// whether it's rendered standalone (inside `.field`) or inside a tab pane.
+.tabStack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
 .fieldLabel {
     font-size: 12px;
     text-transform: uppercase;
