@@ -1,5 +1,6 @@
 import { PictureOutlined } from '@ant-design/icons';
 import MediaPickerModal from '@components/ImagePickerModal/MediaPickerModal';
+import { MEDIA_KIND_IMAGE } from '@constants';
 import useTranslate from '@hooks/useTranslate';
 import { commonMessage } from '@locales/intl';
 import { Button, ColorPicker, Select, Typography } from 'antd';
@@ -160,6 +161,7 @@ const PageSettingsPanel = ({ editor }) => {
             </div>
             <MediaPickerModal
                 open={pickerOpen}
+                kind={MEDIA_KIND_IMAGE}
                 onCancel={() => setPickerOpen(false)}
                 onSelect={(url) => {
                     applyImage(url);

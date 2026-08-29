@@ -1,5 +1,5 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { AppConstants } from '@constants';
+import { AppConstants, MEDIA_KIND_ICON, MEDIA_KIND_IMAGE } from '@constants';
 import apiConfig from '@constants/apiConfig';
 import useFetch from '@hooks/useFetch';
 import useListBase from '@hooks/useListBase';
@@ -20,6 +20,11 @@ const buildMediaUrl = (url) => {
 
 const MEDIA_PAGE_SIZE = 27;
 
+const mediaKindOptions = [
+    { value: MEDIA_KIND_IMAGE, label: commonMessage.image, accept: 'image/*' },
+    { value: MEDIA_KIND_ICON, label: commonMessage.icon, accept: '.svg,image/svg+xml' },
+];
+
 const MediaListPage = () => {
     const translate = useTranslate();
 
@@ -27,17 +32,26 @@ const MediaListPage = () => {
         immediate: false,
     });
 
-    const { data, mixinFuncs, loading, pagination } = useListBase({
+    const { data, mixinFuncs, queryFilter, loading, pagination } = useListBase({
         apiConfig: apiConfig.mediaLibrary,
         options: {
             pageSize: MEDIA_PAGE_SIZE,
             objectName: translate.formatMessage(commonMessage.media),
         },
+        override: (funcs) => {
+            funcs.getList = () => {
+                const params = mixinFuncs.prepareGetListParams(queryFilter);
+                mixinFuncs.handleFetchList({ kind: MEDIA_KIND_IMAGE, ...params });
+            };
+        },
     });
+
+    const activeKind = Number(queryFilter.kind) || MEDIA_KIND_IMAGE;
+    const activeKindOption = mediaKindOptions.find((option) => option.value === activeKind);
 
     const onUploadFile = ({ file, onSuccess, onError }) => {
         executeCreate({
-            data: { file },
+            data: { file, kind: activeKind },
             onCompleted: (response) => {
                 if (response.result === true) {
                     onSuccess?.(response);
@@ -57,9 +71,19 @@ const MediaListPage = () => {
             <ListPage
                 searchForm={
                     <Flex justify="space-between" align="center" wrap="wrap" gap={12} style={{ marginBottom: 16 }}>
-                        <div></div>
+                        <Flex gap={8}>
+                            {mediaKindOptions.map((option) => (
+                                <Button
+                                    key={option.value}
+                                    type={activeKind === option.value ? 'primary' : 'default'}
+                                    onClick={() => mixinFuncs.changeFilter({ kind: option.value })}
+                                >
+                                    {translate.formatMessage(option.label)}
+                                </Button>
+                            ))}
+                        </Flex>
                         <Upload
-                            accept="image/*"
+                            accept={activeKindOption.accept}
                             name="file"
                             multiple
                             customRequest={onUploadFile}

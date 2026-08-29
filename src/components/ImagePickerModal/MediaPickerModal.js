@@ -26,6 +26,7 @@ const MediaPickerModal = ({
     isNoCrop = true,
     aspect = 1,
     title,
+    kind,
 }) => {
     const translate = useTranslate();
 
@@ -54,7 +55,7 @@ const MediaPickerModal = ({
             setLoadingMore(true);
 
             executeGetList({
-                params: { page, size: PAGE_SIZE },
+                params: { page, size: PAGE_SIZE, ...(kind ? { kind } : {}) },
                 onCompleted: (response) => {
                     const newItems = response?.data?.content || [];
                     const totalPages = response?.data?.totalPages || 1;
@@ -71,7 +72,7 @@ const MediaPickerModal = ({
                 },
             });
         },
-        [executeGetList],
+        [executeGetList, kind],
     );
 
     useEffect(() => {
@@ -108,7 +109,7 @@ const MediaPickerModal = ({
 
     const handleUpload = ({ file, onSuccess, onError }) => {
         executeUpload({
-            data: { file },
+            data: { file, ...(kind ? { kind } : {}) },
             onCompleted: (response) => {
                 if (response.result === true) {
                     onSuccess?.(response);
