@@ -3,6 +3,7 @@ import { BaseTable, BaseTooltip, ListPage, PageWrapper } from '@itz/react-cms-el
 import { DEFAULT_TABLE_ITEM_SIZE } from '@constants';
 import apiConfig from '@constants/apiConfig';
 import { FieldTypes } from '@constants/formConfig';
+import { pageStatusOptions } from '@constants/masterData';
 import useFetch from '@hooks/useFetch';
 import useListBase from '@hooks/useListBase';
 import useTranslate from '@hooks/useTranslate';
@@ -15,6 +16,7 @@ import { useNavigate } from 'react-router-dom';
 const PageListPage = ({ pageOptions }) => {
     const translate = useTranslate();
     const navigate = useNavigate();
+    const pageStatusValue = translate.formatKeys(pageStatusOptions, ['label']);
 
     const { execute: executeCreateDraft } = useFetch(apiConfig.page.createDraft, { immediate: false });
     const { execute: executePublicVersion } = useFetch(apiConfig.page.publicVersion, { immediate: false });
@@ -162,6 +164,13 @@ const PageListPage = ({ pageOptions }) => {
             key: 'slug',
             placeholder: translate.formatMessage(commonMessage.slug),
             type: FieldTypes.STRING,
+        },
+        {
+            key: 'isDraft',
+            placeholder: translate.formatMessage(commonMessage.status),
+            type: FieldTypes.SELECT,
+            options: pageStatusValue,
+            submitOnChanged: true,
         },
     ];
 
