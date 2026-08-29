@@ -53,6 +53,7 @@ const PageBuilderEditor = ({ pageOptions }) => {
     const versionRef = useRef(null);
     const hasUnsavedChangesRef = useRef(false);
     const canvasContainerRef = useRef(null);
+    const isPreviewRef = useRef(false);
 
     const { execute: executeGet } = useFetch(apiConfig.page.getById, { immediate: false });
     const { execute: executeAutosave } = useFetch(apiConfig.page.autosave, { immediate: false });
@@ -124,6 +125,33 @@ const PageBuilderEditor = ({ pageOptions }) => {
         return () => {
             if (rafId) cancelAnimationFrame(rafId);
             resizeObserver.disconnect();
+        };
+    }, [editor]);
+
+    // Switching device changes the frame's width/height, and GrapesJS's own
+    // FrameWrapView reacts to that by unconditionally calling `em.runDefault()`
+    // (restarting the canvas's default command, 'select-comp') to reposition
+    // its selection tools for the new frame size - with no awareness that
+    // preview mode had stopped it. That call happens synchronously right
+    // before GrapesJS fires 'frame:updated', so undo it there, only while
+    // preview is still on. Confirmed by tracing GrapesJS 0.22.6's own event
+    // sequence: switching device while previewing fires
+    // device:select/change:device/frame:updated, and `defaultRunning` flips
+    // back to true precisely during that 'frame:updated' event.
+    useEffect(() => {
+        if (!editor) return undefined;
+
+        const handleFrameUpdated = () => {
+            if (!isPreviewRef.current) return;
+            if (editor.getModel().defaultRunning) {
+                editor.getModel().stopDefault();
+            }
+        };
+
+        editor.on('frame:updated', handleFrameUpdated);
+
+        return () => {
+            editor.off('frame:updated', handleFrameUpdated);
         };
     }, [editor]);
 
@@ -232,6 +260,7 @@ const PageBuilderEditor = ({ pageOptions }) => {
         } else {
             editor?.stopCommand('core:preview');
         }
+        isPreviewRef.current = !isPreview;
         setIsPreview((prev) => !prev);
     };
 

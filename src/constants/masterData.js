@@ -33,6 +33,8 @@ const commonMessage = defineMessages({
     customer: 'Customer',
     member: 'Member',
     user: 'User',
+    draft: 'Bản nháp',
+    published: 'Đã xuất bản',
 });
 
 export const languageOptions = [
@@ -62,6 +64,11 @@ export const statusOptions = [
 export const statusUserOptions = [
     { value: STATUS_ACTIVE, label: commonMessage.statusActive, color: '#00A648' },
     { value: STATUS_INACTIVE, label: commonMessage.statusLock, color: '#CC0000' },
+];
+
+export const pageStatusOptions = [
+    { value: 'true', label: commonMessage.draft },
+    { value: 'false', label: commonMessage.published },
 ];
 
 export const formSize = {

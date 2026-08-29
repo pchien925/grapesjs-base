@@ -3,6 +3,7 @@ import { BaseTable, BaseTooltip, ListPage, PageWrapper } from '@itz/react-cms-el
 import { DEFAULT_TABLE_ITEM_SIZE } from '@constants';
 import apiConfig from '@constants/apiConfig';
 import { FieldTypes } from '@constants/formConfig';
+import { pageStatusOptions } from '@constants/masterData';
 import useFetch from '@hooks/useFetch';
 import useListBase from '@hooks/useListBase';
 import useTranslate from '@hooks/useTranslate';
@@ -12,9 +13,12 @@ import { Button, Empty, Modal, Tag } from 'antd';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
+const DEFAULT_PAGE_STATUS_FILTER = 'false';
+
 const PageListPage = ({ pageOptions }) => {
     const translate = useTranslate();
     const navigate = useNavigate();
+    const pageStatusValue = translate.formatKeys(pageStatusOptions, ['label']);
 
     const { execute: executeCreateDraft } = useFetch(apiConfig.page.createDraft, { immediate: false });
     const { execute: executePublicVersion } = useFetch(apiConfig.page.publicVersion, { immediate: false });
@@ -27,6 +31,15 @@ const PageListPage = ({ pageOptions }) => {
         },
         override: (funcs) => {
             funcs.getItemDetailLink = (dataRow) => `/pages/${dataRow.id}/editor`;
+
+            funcs.getList = () => {
+                const filter = { ...queryFilter };
+                if (filter.isDraft === undefined) {
+                    filter.isDraft = DEFAULT_PAGE_STATUS_FILTER;
+                }
+                const params = mixinFuncs.prepareGetListParams(filter);
+                mixinFuncs.handleFetchList({ ...params });
+            };
 
             funcs.handleCreateDraft = (id) => {
                 executeCreateDraft({
@@ -163,12 +176,22 @@ const PageListPage = ({ pageOptions }) => {
             placeholder: translate.formatMessage(commonMessage.slug),
             type: FieldTypes.STRING,
         },
+        {
+            key: 'isDraft',
+            placeholder: translate.formatMessage(commonMessage.status),
+            type: FieldTypes.SELECT,
+            options: pageStatusValue,
+            submitOnChanged: true,
+        },
     ];
 
     return (
         <PageWrapper routes={pageOptions.renderBreadcrumbs(commonMessage, translate)}>
             <ListPage
-                searchForm={mixinFuncs.renderSearchForm({ fields: searchFields, initialValues: queryFilter })}
+                searchForm={mixinFuncs.renderSearchForm({
+                    fields: searchFields,
+                    initialValues: { isDraft: DEFAULT_PAGE_STATUS_FILTER, ...queryFilter },
+                })}
                 actionBar={mixinFuncs.renderActionBar()}
                 baseTable={
                     <BaseTable
