@@ -1,6 +1,6 @@
 import { DeleteOutlined, EditOutlined, FormOutlined } from '@ant-design/icons';
 import { BaseTable, BaseTooltip, ListPage, PageWrapper } from '@itz/react-cms-element';
-import { DEFAULT_TABLE_ITEM_SIZE } from '@constants';
+import { DEFAULT_FORMAT, DEFAULT_TABLE_ITEM_SIZE } from '@constants';
 import apiConfig from '@constants/apiConfig';
 import useListBase from '@hooks/useListBase';
 import useTranslate from '@hooks/useTranslate';
@@ -8,6 +8,7 @@ import { commonMessage } from '@locales/intl';
 import { Button, Empty, Tag } from 'antd';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { convertUtcToLocalTime } from '@itz/react-utils';
 
 const SectionListPage = ({ pageOptions }) => {
     const translate = useTranslate();
@@ -86,7 +87,7 @@ const SectionListPage = ({ pageOptions }) => {
             title: translate.formatMessage(commonMessage.modifiedDate),
             dataIndex: 'modifiedDate',
             width: 180,
-            render: (value) => (value ? new Date(value).toLocaleString('vi-VN') : ''),
+            render: (value) => convertUtcToLocalTime(value, DEFAULT_FORMAT, DEFAULT_FORMAT),
         },
         mixinFuncs.renderActionColumn({ edit: true, editInfo: true, delete: true }, { width: 160 }),
     ];

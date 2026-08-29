@@ -252,13 +252,21 @@ const PageBuilderEditor = ({ pageOptions }) => {
         if (!isPreview) {
             editor?.getSelectedAll().forEach((component) => editor.selectRemove(component));
             // Stops GrapesJS's default select-component command, which is what
-            // draws the hover highlight + name badge over components. Using
-            // the full `core:preview` command instead would also inject its
-            // own floating "exit preview" icon and resize the canvas inline,
-            // both of which fight with this screen's own preview UI.
-            editor?.runCommand('core:preview');
+            // draws the hover highlight + name badge over components.
+            // GrapesJS 0.22.6 registers this same command twice, under both
+            // 'preview' and 'core:preview' (identical run/stop implementations),
+            // but each id tracks its own independent "active" state. Plugins
+            // that need to know whether the canvas is in preview mode - eg.
+            // grapesjs-plugin-forms, which only re-enables native clicks on
+            // checkboxes/radios (like the imported navbar's mobile menu
+            // toggle) once `Commands.isActive('preview')` is true - check the
+            // bare id specifically. Running it under 'core:preview' left that
+            // check permanently false, silently breaking those native
+            // interactions while this screen's own preview UI otherwise
+            // looked correct.
+            editor?.runCommand('preview');
         } else {
-            editor?.stopCommand('core:preview');
+            editor?.stopCommand('preview');
         }
         isPreviewRef.current = !isPreview;
         setIsPreview((prev) => !prev);

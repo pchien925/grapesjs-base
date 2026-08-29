@@ -1,6 +1,6 @@
 import { CloudUploadOutlined, DeleteOutlined, EditOutlined, RollbackOutlined } from '@ant-design/icons';
 import { BaseTable, BaseTooltip, ListPage, PageWrapper } from '@itz/react-cms-element';
-import { DEFAULT_TABLE_ITEM_SIZE } from '@constants';
+import { DEFAULT_FORMAT, DEFAULT_TABLE_ITEM_SIZE } from '@constants';
 import apiConfig from '@constants/apiConfig';
 import { FieldTypes } from '@constants/formConfig';
 import { pageStatusOptions } from '@constants/masterData';
@@ -12,6 +12,7 @@ import { showErrorMessage, showSuccessMessage } from '@services/notifyService';
 import { Button, Empty, Modal, Tag } from 'antd';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { convertUtcToLocalTime } from '@itz/react-utils';
 
 const DEFAULT_PAGE_STATUS_FILTER = 'false';
 
@@ -161,7 +162,7 @@ const PageListPage = ({ pageOptions }) => {
             title: translate.formatMessage(commonMessage.modifiedDate),
             dataIndex: 'modifiedDate',
             width: 180,
-            render: (value) => (value ? new Date(value).toLocaleString('vi-VN') : ''),
+            render: (value) => convertUtcToLocalTime(value, DEFAULT_FORMAT, DEFAULT_FORMAT),
         },
         mixinFuncs.renderActionColumn({ edit: true, createDraft: true, publicVersion: true, delete: true }, { width: 160 }),
     ];
