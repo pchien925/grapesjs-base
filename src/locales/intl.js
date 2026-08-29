@@ -224,7 +224,6 @@ export const commonMessage = defineMessages({
     selectSectionToEdit: 'Chọn 1 section để chỉnh sửa nội dung',
     sectionLocked: 'Section "{name}" đã bị khoá, không thể chỉnh sửa.',
     sectionBackground: 'Nền section',
-    blockStyle: 'Định dạng cơ bản',
     pageSettings: 'Cài đặt trang',
     pageFont: 'Phông chữ trang',
     pageBackground: 'Nền trang',
